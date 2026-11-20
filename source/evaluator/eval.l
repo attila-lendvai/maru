@@ -3,9 +3,19 @@
 ;;; The Maru VM, written in a dialect of Maru.
 ;;;
 
-(load "source/evaluator/gc.l")
-(load "source/evaluator/types.l")
-(load "source/evaluator/constructors.l")
+(require "source/evaluator/gc.l")
+(require "source/evaluator/types.l")
+(require "source/evaluator/constructors.l")
+(require "source/evaluator/arrays.l")
+(require "source/evaluator/constructors-late.l")
+(require "source/env-lower.l")
+
+;; TODO i have moved it here so that define-form keeps working in the
+;; genesis. but this belongs to constructors.l
+(define-vm-function form (fn (sym () ()))
+  (make/heap <form>
+    (function	fn)
+    (symbol	sym)))
 
 (when (feature backtrace)
   (require "source/ansiterm.l"))
@@ -61,8 +71,6 @@
         (cons (get/head head) new-tail))
     tail))
 
-(require "source/evaluator/arrays.l")
-
 ;; TODO these should be in platforms/platform-c-based.l, but they need
 ;; arrays.l and other stuff.
 (define-function %string->C-string (obj)
@@ -95,18 +103,7 @@
 ;;; ----------------------------------------------------------------
 
 (define-vm-function string->symbol ((str <string>))
-  ;; aka intern
-  (array-binary-search *symbols*
-                       str
-                       (lambda (str candidate) ; TODO there's no support yet for capturing str into the closure
-                         (string-compare str (<symbol>-name candidate)))
-                       (lambda (array index str)
-                         ;; TODO do we want to make a copy of str here? because str may be mutable...
-                         ;; TODO instantiate a read-only string as the name
-                         (gc/let* ((sym		(symbol str)))
-                           (debug (platform/diag-print "interning " (string str) "\n"))
-                           (array-insert array index sym)
-                           sym))))
+  (%intern-symbol *symbols* str))
 
 (define-vm-function symbol->string (symbol)
   ;; FIXME? isn't this too permissive? enable type check at the arg, and delete the if... and then fix the code that relies on this.
@@ -114,8 +111,6 @@
     ((string? symbol)		symbol)
     ((symbol? symbol)		(<symbol>-name symbol))
     (else (error "symbol->string: illegal value: "symbol))))
-
-(require "source/env-lower.l")
 
 ;; TODO this is ready to be moved into env-lower.l, but then it redefines the host's defined?
 ;; and breaks something when it's loaded while not bootstrapping.
@@ -128,17 +123,6 @@
                 (not (set result (find-local-variable env name))))
       (set env (<env>-parent env)))
     result))
-
-;; TODO use quicksearch?
-(define-function new-variable (env name)
-  (safety 2 (assert (is <env> env)	"new-variable: env arg is not of type <env>: "env))
-  (safety 2 (assert (symbol? name)	"new-variable: name arg is not of type <symbol>: "name))
-  ;; TODO delme?
-  (safety 4 (assert (not (find-local-variable env name)) "new-variable was about to shadow "name))
-  (let ((offset (unbox <long> (<env>-offset env))))
-    (gc/let* ((var (variable name () env offset)))
-      (set (<env>-offset env) (box <long> (+ offset 1)))
-      (array-append (<env>-bindings env) var))))
 
 (define-vm-function environment-define ((env <env>) (name <symbol>) value)
   (debug-print "environment-define called, name is "(<symbol>-name name))
