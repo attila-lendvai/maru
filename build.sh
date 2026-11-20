@@ -120,4 +120,5 @@ ensure_host_binary
 
 echo "Calling build.l"
 
+# TODO FIXME why loading our own boot.l and not that of the host?
 "$HOST_DIR/eval" boot.l build.l "$@"

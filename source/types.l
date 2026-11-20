@@ -507,6 +507,7 @@
                                                      (when-at-expand (feature profiler)		profiler-counter)))
 (define-record		<form>			() (function symbol))	; these are expander lambda's
 (define-record		<variable>		() (name value env index))
+;; TODO rename to <environment>
 (define-record		<env>			() (parent level offset bindings stable
                                                      (when-at-expand (feature debug-info)		name)))
 (define-record		<context>		() (home env bindings callee))

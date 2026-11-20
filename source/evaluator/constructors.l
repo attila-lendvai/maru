@@ -1,7 +1,4 @@
 ;;; -*- mode: lisp; coding: us-ascii -*-
-;;;
-;;; The Maru VM, written in a dialect of Maru.
-;;;
 
 ;;; The caller loads gc.l and types.l; this file only defines the
 ;;; constructors, so a caller can pick the type layer (e.g. the genesis
@@ -134,12 +131,11 @@
     (env	env)
     (index	(box <long> index))))
 
-(define-vm-function environment
-    ((parent () ())
-     (level <long> 0)
-     (offset <long> (if (is <env> parent)
-                        (unbox <long> (<env>-offset parent))
-                      0)))
+(define-vm-function environment ((parent () ())
+                                 (level <long> 0)
+                                 (offset <long> (if (is <env> parent)
+                                                    (unbox <long> (<env>-offset parent))
+                                                  0)))
   (safety 2 (assert (or (is <env> parent) (is <undefined> parent))))
   (make/heap <env>
     (parent	parent)
