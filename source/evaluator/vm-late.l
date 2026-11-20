@@ -105,8 +105,7 @@
   (if-at-expand (feature genesis)
       (let ()
         ;; the root vector is the first heap chunk, shipped in the image
-        (set gc/roots (+ (address-of-location 'heap-image-start)
-                         size-of-<header>))
+        (set gc/roots (gc/payload-of (address-of-location 'heap-image-start)))
         (set gc/root-max (bytes-to-words (<header>-size (gc/header-of gc/roots)))))
     (gc/grow-root-vector))
 
