@@ -36,6 +36,29 @@
     ;; the object pointer points here
     ))
 
+;;; The assembler is not loaded when genesis.l is compiled, so the
+;;; label plumbing lives here, in the ELF backend.
+(when-at-expand (not evolving?)
+
+(define-function genesis/target-function (name entry-label label)
+  (let* ((name-offset (if (and name (feature track-expr-names))
+                          (<genesis-oop>-offset
+                           (genesis/string (symbol->string name)))
+                        0))
+         (offset (genesis/cell->host
+                  (eval-in-genesis `(genesis/new-target-function ,name-offset)))))
+    (genesis/register-code-pointer offset entry-label)
+    (genesis/register-label offset label)
+    label))
+
+(define-function genesis/string-literal (str)
+  (let* ((oop   (genesis/string str))
+         (label (label)))
+    (genesis/register-label (<genesis-oop>-offset oop) label)
+    label))
+
+) ; evolving?
+
 (let* ((type		(slave-value <target-function>))
        (type-id		(slave-value (<type>-slave-id <target-function>)))
        (emit-name?	(feature track-expr-names))
@@ -43,7 +66,7 @@
   (if-at-expand (not evolving?)
       (define-function emit-object/<target-function> (name entry-label -c-)
         (genesis/target-function name entry-label
-                               (if name (label name) (label))))
+                                 (if name (label name) (label))))
     (define-function emit-object/<target-function> (name entry-label -c-)
       ;; TODO into data or ro-data? ideally, all literals should go into
       ;; ro-data, but then e.g. the profiler counter will be read-only.
@@ -102,7 +125,7 @@
       (counter 0))
   (define-method compile-object <string> (-c-)
     (if-at-expand (not evolving?)
-        (GLOBAL-ADDR (label (<genesis-literal>-label (genesis/string-literal self))))
+        (GLOBAL-ADDR (genesis/string-literal self))
       (let ()
         (emit-comment 3 "emitting string object: "self)
         ;; NOTE self here is a host string object, i.e. it's not according to the slave layout

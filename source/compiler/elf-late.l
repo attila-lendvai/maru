@@ -634,6 +634,24 @@
 
 (when-at-expand (not evolving?)
 
+  ;; The object labels the emitter must place at a payload: (offset .
+  ;; label). Code-referenced string literals and function objects both
+  ;; need one; emit-genesis resolves them when it lays out the genesis.
+  (define genesis/labels ())
+
+  ;; Cells that hold a text address: (offset . label). They are not
+  ;; heap pointers, so the emitter resolves them through the assembler
+  ;; instead of rebasing them.
+  (define genesis/code-pointers ())
+
+  (define-function genesis/register-label (offset label)
+    (push genesis/labels (cons offset label))
+    label)
+
+  (define-function genesis/register-code-pointer (offset label)
+    (push genesis/code-pointers (cons offset label))
+    label)
+
   ;; Emit the genesis: the genesis's chunk chain, into the heap segment,
   ;; verbatim. The chain is copied at a fixed offset, so a pointer word is
   ;; emitted as the address it will have at runtime. Only the object

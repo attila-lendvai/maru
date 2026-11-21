@@ -47,6 +47,44 @@
 
 
 ;;;
+;;; The Genesis env
+;;;
+;;; We load the memory-layout related part of the n+1 into the
+;;; *genesis-env* and run it while constructing the initial heap of
+;;; the n+1 (which we call genesis).
+
+(let ((genesis-env (environment *slave-env*)))
+  (assert (= 0 (<env>-level genesis-env)))
+  (define *genesis-env* genesis-env))
+
+(define-function eval-in-genesis (form)
+  (eval form *genesis-env*))
+
+(define-form genesis-value (form)
+  `(eval-in-genesis ',form))
+
+(define-function define-in-genesis (name value)
+  (environment-define *genesis-env* name value))
+
+;; A host-side handle for a target object created in the genesis. The
+;; offset is the object's payload offset; the type is the slave type
+;; object, so source-level IS forms can dispatch on it without reading
+;; the genesis heap.
+(define-record <genesis-oop> () (offset type))
+
+;; Addresses, indices and counts are small enough to fit the low half
+;; of a two-cell <u64>.
+(define-function genesis/cell->host (cell)
+  (typecase cell
+    (<genesis-oop>	(<genesis-oop>-offset cell))
+    (<long>		cell)
+    (<lower-cell>	(lower-cell->long cell))
+    (<u32>		(lower-cell->long (u32->u64 cell)))
+    (<u64>		(lower-cell->long (<u64>-lo cell)))
+    (else
+     (error "genesis/cell->host: unexpected value " cell))))
+
+;;;
 ;;; raw byte access
 ;;;
 
@@ -70,6 +108,44 @@
               (bitwise-shift (u8-at genesis/block (+ offset 1)) 8)
               (bitwise-shift (u8-at genesis/block (+ offset 2)) 16)
               (bitwise-shift (u8-at genesis/block (+ offset 3)) 24)))
+
+;;;
+;;; genesis object handles
+;;;
+
+(define genesis/string-type (eval-in-slave '<string>))
+
+(define-function genesis/wrap-oop (cell type)
+  (make <genesis-oop>
+    (offset (genesis/cell->host cell))
+    (type   type)))
+
+;;;
+;;; string literals
+;;;
+;;; genesis/string allocates every string here through the target's own
+;;; constructor, so the emitted object has the same shape as a
+;;; runtime-constructed string: a full header, a boxed size and an
+;;; opaque <data> body. The body reserves one byte for a NUL, so
+;;; string-ensure-zero-terminated never has to mutate a literal.
+
+(define-function genesis/string (str)
+  (let* ((len		(string-length str))
+         (obj		(eval-in-genesis `(string/heap ,(+ len 1))))
+         ;; TODO drop the elements cell->host mapping by copying
+         ;; through the target's string accessors in the genesis env.
+         (elements	(genesis/cell->host (eval-in-genesis `(<string>-elements ,obj)))))
+    ;; copy the contents
+    (for (i 0 len)
+      (genesis/store-u8 (+ elements i) (string-at str i)))
+    (genesis/store-u8 (+ elements len) 0) ; zero terminated: an optimization for C interop
+    (eval-in-genesis `(set (<string>-size ,obj) (box <long> ,len)))
+
+    (let ((oop (genesis/wrap-oop obj genesis/string-type)))
+      (safety 2
+        (assert (eval-in-genesis `(string? ,oop))
+                "genesis/string: the type-of hook does not recognize the string proxy"))
+      oop)))
 
 ;;;
 ;;; target cells
@@ -104,17 +180,6 @@
           (set-u32-at genesis/block offset (bitwise-and value 0xffffffff))
           (set-u32-at genesis/block (+ offset 4) (bitwise-shift value -32))))
     (set-u32-at genesis/block offset (bitwise-and value 0xffffffff))))
-
-;; Addresses, indices and counts are small enough to fit the low half
-;; of a two-cell <u64>.
-(define-function genesis/cell->host (cell)
-  (typecase cell
-    (<long>		cell)
-    (<lower-cell>	(lower-cell->long cell))
-    (<u32>		(lower-cell->long (u32->u64 cell)))
-    (<u64>		(lower-cell->long (<u64>-lo cell)))
-    (else
-     (error "genesis/cell->host: unexpected value " cell))))
 
 (define-function genesis/acquire (size)
   (let* ((size	(bitwise-and (+ size (- genesis/cell-bytes 1))
@@ -152,20 +217,26 @@
 (define genesis/host-set-oop-at set-oop-at)
 
 (define-function genesis/oop-at (base index)
-  (if (or (is <target-cell> base) (is <long> base))
+  (if (or (is <genesis-oop> base)
+          (is <target-cell> base)
+          (is <long> base))
       (genesis/read-cell (+ (genesis/cell->host base)
                             (* (genesis/cell->host index) genesis/cell-bytes)))
     (genesis/host-oop-at base index)))
 
 (define-function genesis/set-oop-at (base index value)
-  (if (or (is <target-cell> base) (is <long> base))
+  (if (or (is <genesis-oop> base)
+          (is <target-cell> base)
+          (is <long> base))
       (let ((offset (+ (genesis/cell->host base)
                        (* (genesis/cell->host index) genesis/cell-bytes))))
-        (cond
-          ((is <target-cell> value) (genesis/write-cell offset value))
-          ((is <long> value) (genesis/write-long offset value))
+        (typecase value
+          (<genesis-oop>	(genesis/write-long offset (<genesis-oop>-offset value)))
+          (<target-cell>	(genesis/write-cell offset value))
+          (<long>		(genesis/write-long offset value))
+          (<undefined>		(genesis/write-long offset 0))
           (else
-           (error "genesis/set-oop-at: not a target word: " value))))
+           (error "genesis/set-oop-at: not a target word: "value", of type: "(type-of value)))))
     (genesis/host-set-oop-at base index value)))
 
 (define-function genesis/address-of-location (name)
@@ -215,31 +286,8 @@
               (error "genesis/cell-at: cell value exceeds a 32-bit host"))))
       lo)))
 
-;;;
-;;; The Genesis env
-;;;
-;;; We load the memory-layout related part of the n+1 into the
-;;; *genesis-env* and run it while constructing the initial heap of
-;;; the n+1 (which we call genesis).
-
-(let ((genesis-env (environment *slave-env*)))
-  (assert (= 0 (<env>-level genesis-env)))
-  (define *genesis-env* genesis-env))
-
-(define-function eval-in-genesis (form)
-  (eval form *genesis-env*))
-
-(define-form genesis-value (form)
-  `(eval-in-genesis ',form))
-
-(define-function define-in-genesis (name value)
-  (environment-define *genesis-env* name value))
-
-(define genesis/noop-form
-  (form (lambda (*env* . args) ())))
-
-(define genesis/noop-function
-  (lambda _ ()))
+(define genesis/noop-form	(form (lambda (*env* . args) ())))
+(define genesis/noop-function	(lambda _ ()))
 
 (list-do entry
     `((oop-at			,genesis/oop-at)
@@ -304,8 +352,16 @@
 (genesis/load-target-file "source/evaluator/types.l")
 
 ;; the form machinery calls TYPE-OF on host objects; evaluator/types.l
-;; defines a TYPE-OF that reads genesis headers. restore the host's.
-(define-in-genesis 'type-of type-of)
+;; defines a TYPE-OF that reads genesis headers. a genesis object handle
+;; carries its target type, so source-level IS forms can dispatch on
+;; handles; everything else falls back to the host's TYPE-OF.
+(define genesis/host-type-of type-of)
+
+(define-in-genesis 'type-of
+  (lambda (obj)
+    (if (is <genesis-oop> obj)
+        (<genesis-oop>-type obj)
+      (genesis/host-type-of obj))))
 
 ;;; gc/allocate receives type objects from the constructors (compiled
 ;;; code passes their slave ids instead). Normalize above the shim.
@@ -348,6 +404,21 @@
 (genesis/load-target-file "source/evaluator/constructors-late.l")
 (genesis/load-target-file "source/env-lower.l")
 
+;;; A host string in a form evaluated in the genesis env becomes a
+;;; target string. The handler is indexed by the host's <string> type
+;;; id, because ENCODE dispatches on the host TYPE-OF of the expression;
+;;; the genesis env's <string> is the next stage's type object.
+;;; NOTE install this only after the target files are loaded: otherwise
+;;; their own string literals would be rewritten into genesis strings
+;;; while their definitions are encoded.
+(define-in-genesis '*encoders*
+  (let* ((string-type-id	(<type>-id <string>))
+         (encoders		(array (+ 1 string-type-id))))
+    (set (array-at encoders string-type-id)
+         (lambda (str env)
+           (genesis/string str)))
+    encoders))
+
 ;; The genesis starts as a real heap: gc/initialize stamps the initial
 ;; chunk, and the root vector is the first allocation in it, so the
 ;; runtime can adopt it from the image. Everything compiled afterwards
@@ -357,71 +428,6 @@
 (assert (= (genesis/cell->host (eval-in-genesis 'gc/roots))
            (+ genesis/heap-start (genesis-value size-of-<header>)))
         "genesis: the root vector is not the first chunk")
-
-;;;
-;;; string literals
-;;;
-;;; compile-object <string> allocates every literal here through the
-;;; target's own string constructor, so the emitted object has the same
-;;; shape as a runtime-constructed string: a full header, a boxed size
-;;; and an opaque <data> body. The body reserves one byte for a NUL, so
-;;; string-ensure-zero-terminated never has to mutate a literal.
-
-;; The object labels the emitter must place at a payload: (offset .
-;; label). String literals and function objects both need one; the
-;; emitter resolves them when it lays out the genesis.
-(define genesis/labels ())
-
-(define-function genesis/register-label (offset label)
-  (push genesis/labels (cons offset label))
-  label)
-
-;; Cells that hold a text address: (offset . label). They are not heap
-;; pointers, so the emitter resolves them through the assembler instead
-;; of rebasing them.
-(define genesis/code-pointers ())
-
-(define-function genesis/register-code-pointer (offset label)
-  (push genesis/code-pointers (cons offset label))
-  label)
-
-(define genesis/literal-counter 0)
-
-(define-record <genesis-literal> ()
-  (offset
-   label
-   ))
-
-(define-function genesis/string-literal (str)
-  (let* ((len		(string-length str))
-         (label		(string->symbol
-                         (concat-strings "str."
-                                         (integer->string
-                                          (incr genesis/literal-counter)))))
-         (obj		(eval-in-genesis `(string/heap ,(+ len 1))))
-         ;; TODO drop the genesis/cell->host mapping, and offset
-         ;; entirely. but that requires the array accessors to
-         ;; understand <u32> and <u64> as index.
-         (offset	(genesis/cell->host obj))
-         (elements	(genesis/cell->host (eval-in-genesis `(<string>-elements ,obj)))))
-    ;; TODO if array.l were loaded...
-    ;; (for (i 0 len)
-    ;;   (let ((c (string-at str i)))
-    ;;     (eval-in-genesis
-    ;;      `(string-append ,obj ,c))))
-    ;; (eval-in-genesis `(set (string-at ,obj ,len) 0))
-
-    ;; copy the contents
-    (for (i 0 len)
-      (genesis/store-u8 (+ elements i) (string-at str i)))
-    (genesis/store-u8 (+ elements len) 0) ; zero terminated: an optimization for C interop
-    (eval-in-genesis `(set (<string>-size ,obj) (box <long> ,len)))
-
-    (genesis/register-label offset label)
-
-    (make <genesis-literal>
-      (offset offset)
-      (label  label))))
 
 ;;;
 ;;; function objects
@@ -440,19 +446,6 @@
         (name name-offset))
       (when-at-expand (feature profiler)
         (profiler-counter (box <long> 0))))))
-
-;;; The assembler is not loaded yet when this file is compiled, so the
-;;; object's label comes from the caller.
-(define-function genesis/target-function (name entry-label label)
-  (let* ((name-offset (if (and name (feature track-expr-names))
-                          (<genesis-literal>-offset
-                           (genesis/string-literal (symbol->string name)))
-                        0))
-         (offset (genesis/cell->host
-                  (eval-in-genesis `(genesis/new-target-function ,name-offset)))))
-    (genesis/register-code-pointer offset entry-label)
-    (genesis/register-label offset label)
-    label))
 
 ;;;
 ;;; the chunk chain
