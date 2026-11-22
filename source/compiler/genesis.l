@@ -109,11 +109,23 @@
               (bitwise-shift (u8-at genesis/block (+ offset 2)) 16)
               (bitwise-shift (u8-at genesis/block (+ offset 3)) 24)))
 
+;; The lower byte accessors operate on an object's payload address. The
+;; target's u8-at is a primitive; the genesis equivalent must read and
+;; write the genesis block.
+(define-function genesis/u8-at (data byteindex)
+  (genesis/load-u8 (+ (genesis/cell->host data) byteindex)))
+
+(define-function genesis/set-u8-at (data byteindex value)
+  (genesis/store-u8 (+ (genesis/cell->host data) byteindex) value)
+  value)
+
 ;;;
 ;;; genesis object handles
 ;;;
 
 (define genesis/string-type (eval-in-slave '<string>))
+(define genesis/undefined-type (eval-in-slave '<undefined>))
+(define genesis/long-type (eval-in-slave '<long>))
 
 (define-function genesis/wrap-oop (cell type)
   (make <genesis-oop>
@@ -351,17 +363,103 @@
 
 (genesis/load-target-file "source/evaluator/types.l")
 
+;; TODO %types and %type-id-map/host->slave are internal tables; add
+;; public type-object lookups so the genesis builder does not reach into
+;; them.
+(define genesis/slave-types (eval-in-slave '%types))
+(define genesis/host->slave-types (eval-in-slave '%type-id-map/host->slave))
+
+;; Host objects and host numbers carry host type objects. Source-level
+;; IS forms in the genesis env compare against slave type objects.
+(define-function genesis/host-type->slave (type)
+  (let* ((host-id	(<type>-id type))
+         (slave-id	(array-at genesis/host->slave-types host-id)))
+    (or (and slave-id (array-at genesis/slave-types slave-id))
+        type)))
+
+(define-constant genesis/header-size
+  (genesis-value size-of-<header>))
+
+(define-constant genesis/header-flags-index
+  (genesis-value (record/slot-index <header> 'flags)))
+
+(define-constant genesis/header-type-index
+  (genesis-value (record/slot-index <header> 'type)))
+
+(define-constant genesis/header-flags/used
+  (genesis-value <header>-flags/used))
+
+(define-constant genesis/long-tag-width
+  (genesis-value (<immediate-type>-tag-width <long>)))
+
+;; A raw target cell read from a slot carries no type. Read the type
+;; from the chunk header in the genesis block; free chunks have no type.
+(define-function genesis/header-type-object (cell)
+  (let* ((offset	(genesis/cell->host cell))
+         (header	(- offset genesis/header-size)))
+    (and (<= genesis/heap-start header)
+         (< header genesis/capacity)
+         (< offset genesis/capacity)
+         (= 0 (bitwise-and offset (- genesis/cell-bytes 1)))
+         (not (zero? (bitwise-and
+                      (genesis/cell-at header genesis/header-flags-index)
+                      genesis/header-flags/used)))
+         (let ((type-id (genesis/cell-at header genesis/header-type-index)))
+           (and (< 0 type-id)
+                (array-at genesis/slave-types type-id))))))
+
 ;; the form machinery calls TYPE-OF on host objects; evaluator/types.l
 ;; defines a TYPE-OF that reads genesis headers. a genesis object handle
 ;; carries its target type, so source-level IS forms can dispatch on
-;; handles; everything else falls back to the host's TYPE-OF.
+;; handles; raw target cells get their type from the chunk header.
 (define genesis/host-type-of type-of)
 
 (define-in-genesis 'type-of
   (lambda (obj)
-    (if (is <genesis-oop> obj)
-        (<genesis-oop>-type obj)
-      (genesis/host-type-of obj))))
+    (cond
+      ((is <genesis-oop> obj)
+       (<genesis-oop>-type obj))
+      ((is <target-cell> obj)
+       (let ((raw (genesis/cell->host obj)))
+         (cond
+           ((zero? raw)
+            genesis/undefined-type)
+           ;; <long> is the only tagged immediate type here.
+           ((not (zero? (bitwise-and raw (- genesis/cell-bytes 1))))
+            genesis/long-type)
+           (else
+            (or (genesis/header-type-object obj)
+                (genesis/host-type->slave (genesis/host-type-of obj)))))))
+      (else
+       (genesis/host-type->slave (genesis/host-type-of obj))))))
+
+;;; Target code unboxes <long> with bitwise-shift on a tagged target
+;;; word. A genesis slot read is a raw <target-cell>, whose unboxing must
+;;; yield a plain host number. Keep the target's unbox semantics for all
+;;; other types and only redirect the <long> case.
+(define genesis/original-unbox (eval-in-genesis 'unbox))
+
+(define-function genesis/original-unbox-expand (env type-name obj)
+  ((<form>-function genesis/original-unbox) env type-name obj))
+
+(define-function genesis/unbox-long (value)
+  (if (is <target-cell> value)
+      (bitwise-shift (genesis/cell->host value) (- genesis/long-tag-width))
+    (bitwise-shift value (- genesis/long-tag-width))))
+
+(define-in-genesis 'genesis/original-unbox-expand genesis/original-unbox-expand)
+(define-in-genesis 'genesis/unbox-long genesis/unbox-long)
+
+(eval-in-genesis
+ '(define-form unbox (type-name obj)
+    (let ((type (eval type-name *env*)))
+      (if (and (is <immediate-type> type) (= type <long>))
+          (if (< *safety* 2)
+              `(genesis/unbox-long ,obj)
+            `(let ((__obj__ ,obj))
+               (assert (is ,type-name __obj__))
+               (genesis/unbox-long __obj__)))
+        (genesis/original-unbox-expand *env* type-name obj)))))
 
 ;;; gc/allocate receives type objects from the constructors (compiled
 ;;; code passes their slave ids instead). Normalize above the shim.
@@ -383,21 +481,34 @@
 
 ;;; constructors.l uses define-vm-function to generate the evaluator
 ;;; stubs. The genesis builder calls the target-domain implementations
-;;; directly, so only the implementation is generated here.
-
-(define-function genesis/vmf-arg-names (args)
-  (if (= '_ args)
-      ()
-    (map (lambda (entry) (car (ensure-list entry))) args)))
+;;; directly, so only the implementation is generated here. An explicit
+;;; empty implementation name means there is no target implementation
+;;; (the name belongs to a lower primitive), so it is skipped.
 
 (define-in-genesis 'define-vm-function
     (form (lambda (*env* name-and-props args . body)
-            (let ((name (if (pair? name-and-props)
-                            (car name-and-props)
-                          name-and-props)))
-              `(define-function ,name
-                   ,(genesis/vmf-arg-names args)
-                 ,@body)))))
+            (let* ((impl-name
+                     (lambda (name-and-props)
+                       (if (pair? name-and-props)
+                           (if (pair? (cdr name-and-props))
+                               (second name-and-props)
+                             (car name-and-props))
+                         name-and-props)))
+                   (arg-names (lambda (args)
+                                (if (= '_ args)
+                                    ()
+                                  (map (lambda (entry) (car (ensure-list entry))) args))))
+                   (name (impl-name name-and-props)))
+              (if name
+                  `(define-function ,name ,(arg-names args)
+                     ,@body)
+                '(let ()))))))
+
+;; Install the lower byte primitives before arrays.l: its generated
+;; accessors must capture these bindings, and the empty-implementation
+;; forms in arrays.l must not replace them.
+(define-in-genesis 'u8-at genesis/u8-at)
+(define-in-genesis 'set-u8-at genesis/set-u8-at)
 
 (genesis/load-target-file "source/evaluator/constructors.l")
 (genesis/load-target-file "source/evaluator/arrays.l")

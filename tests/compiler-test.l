@@ -223,13 +223,19 @@
       (oop-at (address-of x) 0))
   42)
 
-;; The genesis holds only the objects the builder creates: <string>
-;; literals, their opaque <data> bodies, and <target-function> objects.
-;; These are the ids the target's constructors stamp into the headers.
+;; The genesis holds the objects the builder creates: string literals,
+;; their opaque <data> bodies, target-function objects, and the initial
+;; symbol table (envs, arrays, symbols, exprs). These are the ids the
+;; target's constructors stamp into the headers.
 (define-constant +genesis/data-type-id+		(<type>-slave-id <data>))
 (define-constant +genesis/string-type-id+	(<type>-slave-id <string>))
 (define-constant +genesis/target-function-type-id+
   (<type>-slave-id <target-function>))
+(define-constant +genesis/env-type-id+		(<type>-slave-id <env>))
+(define-constant +genesis/array-type-id+	(<type>-slave-id <array>))
+(define-constant +genesis/oop-vector-type-id+	(<type>-slave-id <oop-vector>))
+(define-constant +genesis/symbol-type-id+	(<type>-slave-id <symbol>))
+(define-constant +genesis/expr-type-id+		(<type>-slave-id <expr>))
 
 ;; The header size in bytes, canary slot included.
 (define-constant +genesis/header-bytes+
@@ -256,7 +262,12 @@
                    (< next (+ static-end 1))
                    (or (= type +genesis/data-type-id+)
                        (= type +genesis/string-type-id+)
-                       (= type +genesis/target-function-type-id+)))
+                       (= type +genesis/target-function-type-id+)
+                       (= type +genesis/env-type-id+)
+                       (= type +genesis/array-type-id+)
+                       (= type +genesis/oop-vector-type-id+)
+                       (= type +genesis/symbol-type-id+)
+                       (= type +genesis/expr-type-id+)))
               (let ()
                 (incr count)
                 (set chunk next))
