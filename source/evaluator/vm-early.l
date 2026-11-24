@@ -78,7 +78,7 @@
             names)))
 
 (define-forwards
-    *globals* *maru* *symbols*
+    *globals* var/*maru* var/*symbols*
 
     *expanders-var* *encoders-var* *evaluators-var* *applicators-var*
 
@@ -104,6 +104,9 @@
     ;; KLUDGE to ease load order constraints
     main/common
     )
+
+(define-symbol-form *maru*	'(<variable>-value var/*maru*))
+(define-symbol-form *symbols*	'(<variable>-value var/*symbols*))
 
 (define *call-stack-index*	0)
 (when-at-expand (feature backtrace)

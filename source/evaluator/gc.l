@@ -358,7 +358,8 @@
 (define-function gc/grow-root-vector ()
   (set gc/root-max (max 32 (* 2 gc/root-max)))
   (let ((new-roots (gc/allocate <data> (words-to-bytes gc/root-max) true)))
-    (copy-oops gc/roots new-roots gc/root-count)
+    (unless (nil? gc/roots)
+      (copy-oops gc/roots new-roots gc/root-count))
     (set gc/roots new-roots)))
 
 (define-function gc/push-root (ptr)
@@ -385,27 +386,28 @@
 ;; the whole image.
 (define-function gc/initialize (image?)
   (debug (platform/diag-print "gc/initialize is speaking\n"))
-  (let* ((start	(address-of-location 'heap-image-start))
-         (end	(address-of-location 'heap-image-end))
+  (let* ((start		(address-of-location 'heap-image-start))
+         (end		(address-of-location 'heap-image-end))
          (free		(address-of-location 'static-space-end))
          (header-size	size-of-<header>))
     (safety 1 (assert (gc/unsigned-< start end)))
     (safety 1 (assert (not (gc/in-read-only-space? start))))
     (set gc/memory-base start)
     (set gc/lowest-memory-address start)
-    (if (true? image?)
-        (let ()
-          ;; the free chunk the image ends with closes the ring
-          (safety 1 (assert (= start (cell-at free 0))))
-          (safety 1 (assert (= (- (- end free) header-size) (cell-at free 1))))
-          (safety 1 (assert (= 0 (cell-at free 2))))
-          (set gc/allocation-cursor free))
-      (let ()
-        (set gc/allocation-cursor start)
-        (set (<header>-next  start) start)
-        (set (<header>-size  start) (- (- end start) header-size))
-        (set (<header>-flags start) 0)
-        (set (<header>-type  start) 0)))))
+    (if (nil? image?)
+        (begin
+          (set gc/allocation-cursor start)
+          (set (<header>-next  start) start)
+          (set (<header>-size  start) (- (- end start) header-size))
+          (set (<header>-flags start) 0)
+          (set (<header>-type  start) 0))
+      ;; the free chunk the image ends with closes the ring
+      (safety 1 (assert (= start (cell-at free 0))))
+      (safety 1 (assert (= (- (- end free) header-size) (cell-at free 1))))
+      (safety 1 (assert (= 0 (cell-at free 2))))
+      (set gc/allocation-cursor free)))
+
+  (gc/grow-root-vector))
 
 (define-form gc/protect (vars . prog)
   (let ((make-protectors

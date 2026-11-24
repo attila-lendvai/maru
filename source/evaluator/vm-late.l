@@ -102,25 +102,79 @@
       (or (= 16 (string-length lit-str))	(fatal "string-length broken for a literal <string>"))))
 
   (gc/initialize (if-at-expand (feature genesis) true false))
-  (if-at-expand (feature genesis)
-      (let ()
-        ;; the root vector is the first heap chunk, shipped in the image
-        (set gc/roots (gc/payload-of (address-of-location 'heap-image-start)))
-        (set gc/root-max (bytes-to-words (<header>-size (gc/header-of gc/roots)))))
-    (gc/grow-root-vector))
 
   (safety 4 (set gc/allocations-until-gc 1))
   (debug (platform/diag-print "gc initialized\n"))
 
-  (gc/push-root (address-of *globals*))
-  (gc/push-root (address-of *symbols*))
-  (gc/push-root (address-of *maru*))
+  (if-at-expand (feature genesis)
+      (begin
+        ;; the *globals* env is the first heap object, shipped in the heap
+        ;; image segment of the binary, allocated during bootstrap by the
+        ;; genesis code.
+        (set *globals* (gc/payload-of (address-of-location 'heap-image-start)))
+        (assert (is <env> *globals*))
 
-  (debug (platform/diag-print "gc roots registered\n"))
+        (debug (platform/diag-print "*globals* set from genesis\n"))
 
-  (set *symbols* (array/heap 32))
-  (initialize-symbol-cache)
-  (debug (platform/diag-print "initialized *symbols*\n"))
+        ;; TODO extend the compiler to emit symbol literals into the
+        ;; genesis and then simplify this.
+
+        ;; we have to look up *symbols* by string= because we can't use
+        ;; intern until we have a reference to the *symbols* vector.
+        (set var/*symbols* (%env-do-reverse (<env>-parent *globals*) ; we want the *maru* env, not maru-user
+                                            (and (string= "*symbols*" (symbol->string (<variable>-name -variable-)))
+                                                 -variable-)))
+        (assert (and var/*symbols* *symbols*))
+
+        ;; string->symbol, aka intern is available from here
+
+        (initialize-symbol-cache)
+        (debug (platform/diag-print "initialized symbol cache\n"))
+
+        (set var/*maru* (defined? *globals* (string->symbol "*maru*")))
+        (populate-env-with-maru-primitives *maru*)
+
+        (debug (platform/diag-print "*maru* populated\n"))
+
+        (capture-well-known-globals))
+
+    ;; TODO evolving? delete this whole branch once all configs go
+    ;; through the genesis.
+    (gc/push-root (address-of *globals*))
+    (gc/push-root (address-of var/*symbols*))
+    (gc/push-root (address-of var/*maru*))
+
+    (debug (platform/diag-print "gc roots registered\n"))
+
+    (set var/*symbols* (variable () (array/heap 32) () ())) ; KLUDGE
+    (debug (platform/diag-print "initialized *symbols*\n"))
+    (initialize-symbol-cache)
+
+    (safety 2
+      (let ((str (string 16)))
+        (string-append-all str "foo")
+        (string-append-all str "bar")
+        (or (string= str "foobar") (fatal "string-append-all is broken"))))
+
+    (when-at-expand (feature backtrace)
+      (debug (platform/diag-print "initializing *call-stack*\n"))
+      (gc/push-root (address-of *call-stack*))
+      (set *call-stack* (array/heap 32)))
+
+    (set var/*maru* (variable () (environment () 0 0) () ())) ; KLUDGE
+    (when-at-expand (feature debug-info)
+      (set (<env>-name *maru*) "maru"))
+    (populate-env-with-maru-primitives *maru*)
+    (environment-define *maru* (string->symbol "*maru*") *maru*)
+    (debug (platform/diag-print "initialized *maru*\n"))
+
+    (let ((maru-user (environment *maru* 0 0)))
+      (when-at-expand (feature debug-info)
+        (set (<env>-name maru-user) "maru-user"))
+      (set *globals* maru-user))
+
+    (capture-well-known-globals)
+    (debug (platform/diag-print "initialize-vm is done\n")))
 
   (safety 2
     (let ((str (string 16)))
@@ -133,17 +187,6 @@
     (gc/push-root (address-of *call-stack*))
     (set *call-stack* (array/heap 32)))
 
-  (set *maru* (environment () 0 0))                            (when-at-expand (feature debug-info) (set (<env>-name *maru*) "maru"))
-  (populate-env-with-maru-primitives *maru*)
-  (environment-define *maru* (string->symbol "*maru*") *maru*)
-  (debug (platform/diag-print "initialized *maru*\n"))
-
-  (let ((maru-user (environment *maru* 0 0)))
-    (when-at-expand (feature debug-info)
-      (set (<env>-name maru-user) "maru-user"))
-    (set *globals* maru-user))
-
-  (capture-well-known-globals)
   (debug (platform/diag-print "initialize-vm is done\n")))
 
 (define-function gc/print-statistics ()

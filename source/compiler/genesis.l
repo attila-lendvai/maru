@@ -728,16 +728,6 @@
            (genesis/string str)))
     encoders))
 
-;; The genesis starts as a real heap: gc/initialize stamps the initial
-;; chunk, and the root vector is the first allocation in it, so the
-;; runtime can adopt it from the image. Everything compiled afterwards
-;; allocates from it.
-(eval-in-genesis '(gc/initialize false))
-(eval-in-genesis '(gc/grow-root-vector))
-(assert (= (genesis/cell->host (eval-in-genesis 'gc/roots))
-           (+ genesis/heap-start (genesis-value size-of-<header>)))
-        "genesis: the root vector is not the first chunk")
-
 ;;;
 ;;; function objects
 ;;;
@@ -799,3 +789,34 @@
   (let ((size (- +genesis-slack+ (genesis-value size-of-<header>))))
     (assert (< 0 size) "genesis: the slack does not hold a free chunk header")
     (genesis/write-long (+ (genesis/limit) genesis/cell-bytes) size)))
+
+;; The genesis starts as a real heap: gc/initialize stamps the initial
+;; chunk, and the root vector is the first allocation in it, so the
+;; runtime can adopt it from the image. Everything compiled afterwards
+;; allocates from it.
+(eval-in-genesis '(gc/initialize false))
+
+(eval-in-genesis
+ ;; The very first object allocated in the genesis heap will be the
+ ;; default *globals*, i.e. the maru-user env. It will also serve as
+ ;; the one and only GC root.
+ `(let* ((env/maru-user		(environment () 0 0)) ; must be the first allocation
+         (env/*maru*		(environment () 0 0)))
+    (set (<env>-parent env/maru-user) env/*maru*)
+
+    (when-at-expand (feature debug-info)
+      (set (<env>-name env/maru-user)	"maru-user")
+      (set (<env>-name env/*maru*)	"maru"))
+
+    (let* ((value/*symbols*	(array/heap 128))
+           (intern		(lambda (str)
+                                  (%intern-symbol value/*symbols* str)))
+           (symbol/*maru*	(intern "*maru*"))
+           (symbol/*globals*	(intern "*globals*"))
+           (symbol/*symbols*	(intern ,"*symbols*"))
+           (define-in-maru	(lambda (name value)
+                                  (environment-define env/*maru* name value)))
+           )
+      (define-in-maru symbol/*maru*		env/*maru*)
+      (define-in-maru symbol/*symbols*		value/*symbols*)
+      )))

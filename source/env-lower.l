@@ -23,3 +23,14 @@
   (%env-do-reverse env
     (and (= name (<variable>-name -variable-))
          -variable-)))
+
+(define-vm-function environment-define ((env <env>) (name <symbol>) value)
+  (debug-print "environment-define called, name is "(<symbol>-name name))
+  (let ((var (find-local-variable env name)))
+    (when (nil? var)
+      (set var (new-variable env name)))
+    ;;(print-all *debug-output* "warning: environment-define: variable "var" is already defined in env "env"\n")
+    ;;(platform/diag-print "warning: environment-define: variable "(string (string->C-string (symbol->string name)))" is already defined in this env\n")
+    ;;(verbosity 1 (warn "environment-define: variable "var" is already defined in env "env"; overwriting/shadowing it"))
+    (set (<variable>-value var) value)
+    var))
