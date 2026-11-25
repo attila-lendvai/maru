@@ -116,6 +116,14 @@
   (test-assert (not (!= "alma" "alma")))
   (test-assert (!= "foo" 'foo)))
 
+(define-test eval/nil?/1 ()
+  (test-assert (nil? ()))
+  (test-assert (not (nil? 0)))
+  (test-assert (not (nil? 1)))
+  (test-assert (not (nil? 'true)))
+  (test-assert (not (nil? "alma")))
+  (test-assert (not (nil? (cons 1 2)))))
+
 (define-test eval/for/1 ()
   (let ((x ()))
     (for (i 5 0 -1)

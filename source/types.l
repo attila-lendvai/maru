@@ -543,7 +543,20 @@
 (define-type		<oop-vector>)				; N cells of oop's, traced by the GC
 
 ;; TODO why are some of these here, and some are vm-functions? unify one way or another!
-;;(define-function undefined?	(obj)	(= <undefined>	(type-of obj)))
+
+;; A form, not a function: it must be one comparison at any *safety*
+;; level, and IS cannot provide that -- SETUP-TARGET.L:53-54 enables
+;; optimize-space, which disables optimize-speed, leaving IS as
+;; (= type (type-of obj)).
+;; The tested value is () itself, not the literal 0: 0 is a number, ()
+;; is the nil cell. The () literal is encoded from the nil type's
+;; declaration (COMPILE-OBJECT <undefined> emits the immediate type's
+;; tag value), so this stays correct if nil ever becomes a tagged value.
+;; NOTE if this is ever used in the genesis env it needs a shim: a raw
+;; cell read there is a host object, and (= () carrier) is false.
+(define-form nil? (obj)
+  `(= () ,obj))
+
 (define-function long?		(obj)	(= <long>	(type-of obj)))
 (define-function expr?		(obj)	(= <expr>	(type-of obj)))
 (define-function variable?	(obj)	(= <variable>	(type-of obj)))
