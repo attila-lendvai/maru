@@ -50,5 +50,5 @@
                                      (<= type ,index-max))
                           ;; TODO ideally this should use the default handler provided at DEFINE-SELECTOR
                           (error "selector '",(symbol->string name)"' has no method for type " (box <long> type))))
-                      ((oop-at (address-of ,dispatch-table-name) (- type ,index-min)) ,@parameters))))))
+                      ((cell-at (address-of ,dispatch-table-name) (- type ,index-min)) ,@parameters))))))
       (compile-definition stub name -c-))))

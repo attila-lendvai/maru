@@ -78,8 +78,21 @@
 
  - *long*: a signed integer of the size of a *cell* in the target.
 
+ - *record*: a heap object type declared with `define-record`: allocated,
+   headered, GC-visible, its slots hold oops and are typechecked.
+
+ - *memory layout*: a map from a cell address to cell offsets, declared
+   with `define-memory-layout`, for code that works with the target's raw
+   memory layout (e.g. `<header>`). It has no instances, no identity and no
+   typecheck; its accessors read cells with `cell-at`.
+
  - *oop-at*: reads the cell at a cell index of an object, interpreting
-   it as an oop.
+   it as an oop. It is a checked function, what interpreted code calls;
+   level-shifted code reads the cell with `cell-at` instead.
+
+ - *cell-at*: reads the cell at a cell index of a cell address, without
+   interpreting it. Only compiled code can use it: it is a compiler special
+   operator, not a function, so interpreted code cannot read raw memory.
 
  - `*foo*` is a global variable
  - `+foo+` is a constant

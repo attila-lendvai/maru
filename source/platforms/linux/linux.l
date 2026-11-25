@@ -60,8 +60,8 @@
 ;; TODO these two are exported into the evaluator to provide the same api in interpreted code. how shall this be?
 (define-function copy-oops (from to wordcount)
   (for (i 0 wordcount)
-    (set (oop-at to   i)
-         (oop-at from i))))
+    (set (cell-at to   i)
+         (cell-at from i))))
 
 (define-function copy-bytes (from to count)
   (for (i 0 count)
@@ -72,12 +72,12 @@
   (cond
     ((< to from)
      (for (i 0 wordcount)
-       (set (oop-at to   i)
-            (oop-at from i))))
+       (set (cell-at to   i)
+            (cell-at from i))))
     ((< from to)
      (for (i (- wordcount 1) -1 -1)
-       (set (oop-at to   i)
-            (oop-at from i))))))
+       (set (cell-at to   i)
+            (cell-at from i))))))
 
 (define-function platform/move-bytes (from to count)
   (cond
@@ -95,7 +95,7 @@
 ;; backend specific compiler macros, and then add an x86 asm
 ;; impelmentation?
   (for (i 0 cell-count)
-    (set (oop-at from i) 0)))
+    (set (cell-at from i) 0)))
 
 (define-form platform/diag-print-string (str)
   (typecase str
@@ -260,9 +260,9 @@ exit:
 ;; auxv is (a_type a_val) machine-word pairs, terminated by an AT_NULL pair
 (define-function %parse-kernel-page-size (auxv)
   (let ((i 0))
-    (until (= (oop-at auxv i) linux/AT_NULL)
-      (when (= (oop-at auxv i) linux/AT_PAGESZ)
-        (set *kernel-page-size* (oop-at auxv (+ i 1))))
+    (until (= (cell-at auxv i) linux/AT_NULL)
+      (when (= (cell-at auxv i) linux/AT_PAGESZ)
+        (set *kernel-page-size* (cell-at auxv (+ i 1))))
       (incr i 2))
     (unless (< 0 *kernel-page-size*)
       (platform/diag-print "AT_PAGESZ not found in the auxv, aborting")
@@ -310,13 +310,13 @@ exit:
   ;; Lower memory
 
   (let* ((sp (stack-pointer-on-entry))
-         (argc (oop-at sp 0))
+         (argc (cell-at sp 0))
          (argv (+ sp (words-to-bytes 1)))
          (envp (+ argv (words-to-bytes (+ argc 1)))))
     (set %envp envp)
     ;; the auxv follows the envp array's NULL terminator
     (let ((cursor envp))
-      (until (= 0 (oop-at cursor 0))
+      (until (= 0 (cell-at cursor 0))
         (set cursor (+ cursor (words-to-bytes 1))))
       (%parse-kernel-page-size (+ cursor (words-to-bytes 1))))
     (syscall linux/SYS_exit (main argc argv))))

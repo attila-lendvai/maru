@@ -323,7 +323,7 @@
 				(MOVQrm	RBX 0 (<REGISTER>-name $1) RCX 1)))
 
 ;; args: ptr, celloffset
-(define-instruction LOAD-OOP	(true 0 true)
+(define-instruction LOAD-CELL	(true 0 true)
   ((R64 STACK-CELL)		(MOVQmr	(<STACK-CELL>-offset $2) RBP 0 1 RCX)
 				(MOVQmr 0 (<REGISTER>-name $1) RCX 8 RAX))
   ((R64 LI64)			(let ((offset (<LITERAL>-value $2)))
@@ -333,7 +333,7 @@
                                     (MOVQmr 0 RCX 0 1 RAX)))))
 
 ;; args: ptr, celloffset, value
-(define-instruction STORE-OOP	(true 0 true)
+(define-instruction STORE-CELL	(true 0 true)
   ((R64 STACK-CELL STACK-CELL)	(MOVQmr	(<STACK-CELL>-offset $2) RBP 0 1 RCX)
                                 (MOVQmr	(<STACK-CELL>-offset $3) RBP 0 1 RDX)
                                 (MOVQrm	RDX 0 (<REGISTER>-name $1) RCX 8)
@@ -410,7 +410,7 @@
       ;; i.e. this is a full <target-function> object. when the
       ;; feature is disabled then it's just a raw function pointer to
       ;; be called.
-      (emit LOAD-OOP $ (LI64 program-code-offset)))
+      (emit LOAD-CELL $ (LI64 program-code-offset)))
     (emit CALL $)
     ()))
 

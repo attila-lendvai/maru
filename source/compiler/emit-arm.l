@@ -385,7 +385,7 @@
                                   (MOVr X0 X17))))
 
 ;; args: ptr (implicit X0), celloffset
-(define-instruction LOAD-OOP	(false 0 true)
+(define-instruction LOAD-CELL	(false 0 true)
   ((STACK-CELL)			(LDUR X16 FP (<STACK-CELL>-offset $1))
                                 (MOVi X17 8)
                                 (MUL X16 X16 X17)
@@ -406,7 +406,7 @@
                                      (LDR X0 X0 0))))))
 
 ;; args: ptr (implicit X0), celloffset, value
-(define-instruction STORE-OOP	(false 0 true)
+(define-instruction STORE-CELL	(false 0 true)
   ((STACK-CELL STACK-CELL)	(LDUR X16 FP (<STACK-CELL>-offset $1))
                                 (LDUR X17 FP (<STACK-CELL>-offset $2))
                                 (MOVi X15 8)
@@ -490,7 +490,7 @@
     ;; Load fn ptr into X16, NOT X0, because X0 holds arg1
     (emit MOVE $ op/X16)
     (when (feature emit-with-object-headers)
-      ;; LOAD-OOP: load data[program-code-slot] from the object
+      ;; LOAD-CELL: load data[program-code-slot] from the object
       (if (= 0 program-code-byte-offset)
           (LDR X16 X16 0)
         (if (< program-code-byte-offset 4096)
@@ -665,7 +665,7 @@
     (let ((index 0))
       (list-do op arg-operands
         ;; TODO KLUDGE it should be this: (emit STORE op SP index) but
-        ;; STORE has no offset... and STORE-OOP and STORE-CELL takes
+        ;; STORE has no offset... and STORE-CELL takes
         ;; the base implicitly in the accumulator.
         (typecase op
           (<R64>

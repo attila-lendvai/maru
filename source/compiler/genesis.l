@@ -12,7 +12,7 @@
 ;;; host's raw arithmetic; a <target-cell> carries a raw word read from
 ;;; the heap. Addresses and cell indices are plain host numbers.
 ;;;
-;;; oop-at and set-oop-at are plain reads and writes of raw words. The
+;;; cell-at and set-cell-at are plain reads and writes of raw cells. The
 ;;; allocator, the chunk chain and the root vector are the target's own
 ;;; (gc/initialize, gc/allocate); only the platform memory primitives
 ;;; and the debug hooks are shimmed. Collection never runs here.
@@ -306,7 +306,11 @@
 (define genesis/noop-function	(lambda _ ()))
 
 (list-do entry
-    `((oop-at			,genesis/oop-at)
+    ;; cell-at and oop-at are the same raw cell read; the shims only differ
+    ;; from the target in how a cell's content is transported.
+    `((cell-at			,genesis/oop-at)
+      (set-cell-at		,genesis/set-oop-at)
+      (oop-at			,genesis/oop-at)
       (set-oop-at		,genesis/set-oop-at)
       (address-of-location	,genesis/address-of-location)
       (address-of		,(lambda _ 0))

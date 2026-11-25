@@ -85,7 +85,7 @@
         ;; we skip the first, i.e. the name of the executable
         (while (< 0 (decr idx))
           (set tmp (cons () tmp))
-          (put/head tmp (C-string->string (oop-at argv idx)))
+          (put/head tmp (C-string->string (cell-at argv idx)))
           (debug-print "processing argv "(box <long> idx)" = "(get/head tmp))))
       (set (<variable>-value cla-var) tmp))
 

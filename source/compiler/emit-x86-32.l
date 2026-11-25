@@ -282,7 +282,7 @@
                                 (when-at-expand (feature strict-semantics-for-compiled-set)
                                   (MOVLrr EDX EAX))))
 
-(define-instruction LOAD-OOP	(true 0 true)
+(define-instruction LOAD-CELL	(true 0 true)
   ((R32 STACK-CELL)		(MOVLmr	(<STACK-CELL>-offset $2) RBP 0 1 ECX) ; index
 				(MOVLmr	0 (reg64 (<REGISTER>-name $1)) RCX target/cell-size/bytes EAX))
   ((R32 LI64)			(let ((offset (<LITERAL>-value $2)))
@@ -292,7 +292,7 @@
                                     (MOVLmr 0 RCX 0 0 EAX)))))
 
 ;; object is in EAX; args: offset, value
-(define-instruction STORE-OOP	(true 0 true)
+(define-instruction STORE-CELL	(true 0 true)
   ((R32 STACK-CELL STACK-CELL)	(MOVLmr	(<STACK-CELL>-offset $2) RBP 0 1 ECX)
                                 (MOVLmr	(<STACK-CELL>-offset $3) RBP 0 1 EDX)
                                 (MOVLrm	EDX 0 (reg64 (<REGISTER>-name $1)) RCX target/cell-size/bytes)
@@ -364,7 +364,7 @@
       ;; i.e. this is a full <target-function> object. when the
       ;; feature is disabled then it's just a raw function pointer to
       ;; be called.
-      (emit LOAD-OOP $ (LI64 program-code-offset)))
+      (emit LOAD-CELL $ (LI64 program-code-offset)))
     (emit CALL $)
     ()))
 

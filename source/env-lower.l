@@ -13,7 +13,7 @@
           (__vars	(<array>-elements -bindings-))) ; an early optimization that will bite us somewhere down the road...
      (while (and (not __result)
                  (<= 0 (decr -index-)))
-       (let ((-variable- (oop-at __vars -index-)))
+       (let ((-variable- (cell-at __vars -index-)))
          (set __result (let () ,@body))))
      __result))
 

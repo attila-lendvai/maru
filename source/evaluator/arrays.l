@@ -79,7 +79,7 @@
              (set (slot-value ,type-name size obj) (box <long> size))))
          obj))))
 
-(define-vector-accessors <array>	array-		<oop-vector>	oop-at		copy-oops	platform/move-oops	target/cell-size/bytes)
+(define-vector-accessors <array>	array-		<oop-vector>	cell-at		copy-oops	platform/move-oops	target/cell-size/bytes)
 (define-vector-accessors <string>	string-		<data>		u8-at		copy-bytes	platform/move-bytes	1)
 
 (when-at-expand (feature memory-block)

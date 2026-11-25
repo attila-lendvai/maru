@@ -126,12 +126,12 @@
 (define-function %u64-lo (x)
   (if-at-expand (single-cell-boxed-type? <u64>)
       (unbox <u64> x)
-    (oop-at x 0)))
+    (cell-at x 0)))
 
 (define-function %u64-hi (x)
   (if-at-expand (single-cell-boxed-type? <u64>)
       (error "%u64-hi: called on a single-cell <u64>")
-    (oop-at x 1)))
+    (cell-at x 1)))
 
 (define-function %make-u64 (lo hi)
   (if-at-expand (single-cell-boxed-type? <u64>)
@@ -552,11 +552,11 @@
 
   (define-vm-function (oop-at ()) (base (cellindex <long>))
     (with-bounds-checking
-      (oop-at base cellindex)))
+      (cell-at base cellindex)))
 
   (define-vm-function (set-oop-at ()) (base (cellindex <long>) value)
     (with-bounds-checking
-      (set (oop-at base cellindex) value))))
+      (set (cell-at base cellindex) value))))
 
 (define-vm-function lower-cell->long ((value <lower-cell>))
   ;; this is potentially a lossy conversion, depending on the chosen
@@ -584,13 +584,13 @@
 (define-vm-function (<u64>-lo ()) ((value _))
   (if-at-expand (single-cell-boxed-type? <u64>)
       (box <u32> (bitwise-and (unbox <u64> value) (%u32-mask)))
-    (box <u32> (oop-at value 0))))
+    (box <u32> (cell-at value 0))))
 
 (define-vm-function (<u64>-hi ()) ((value _))
   (if-at-expand (single-cell-boxed-type? <u64>)
       (box <u32> (bitwise-and (arithmethic-shift-right (unbox <u64> value) 32)
                               (%u32-mask)))
-    (box <u32> (oop-at value 1))))
+    (box <u32> (cell-at value 1))))
 
 ;; (define-vm-function (copy-oops ()) (from to (wordcount <long>))
 ;;   (error "copy-oops: who called me in interpreted code?! TODO i need proper bounds checking added.")
@@ -718,13 +718,13 @@
            (memory-block/ensure-size/cell lower-array i)
            ;; NOTE: we can't cache the elements slot, because it's
            ;; changing when the array grows.
-           (set (oop-at (<memory-block>-elements lower-array) i)
+           (set (cell-at (<memory-block>-elements lower-array) i)
                 (string->C-string (array-at obj i)))
            (incr i))))
       (<pair>
        (while (pair? obj)
          (memory-block/ensure-size/cell lower-array i)
-         (set (oop-at (<memory-block>-elements lower-array) i)
+         (set (cell-at (<memory-block>-elements lower-array) i)
               (string->C-string (pop obj)))
          (incr i)))
       (else (error "to-C-strings: cannot handle passed obj of type "(type-of obj))))
@@ -738,12 +738,12 @@
   (let ((argv/lower (to-C-strings argv 1))
         (path/lower (string->C-string path)))
     ;; argv[0] is the path of the binary
-    (set (oop-at (<memory-block>-elements argv/lower) 0) path/lower)
+    (set (cell-at (<memory-block>-elements argv/lower) 0) path/lower)
     ;; NULL terminated
     (let ((i (bytes-to-words (memory-block/length argv/lower))))
       ;; TODO use cell-at here
       (memory-block/ensure-size/cell argv/lower i)
-      (set (oop-at (<memory-block>-elements argv/lower) i) 0))
+      (set (cell-at (<memory-block>-elements argv/lower) i) 0))
 
     (box <long> (posix/spawn-program path/lower
                                      (<memory-block>-elements argv/lower)

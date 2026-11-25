@@ -45,16 +45,18 @@
   (define-function allocate-type-id ()
     (incr %last-type-id)))
 
-(define-function %make-accessor-forms (type-name slot-names slot-index raw-slot-access?)
+(define-function %make-accessor-forms (type-name slot-names slot-index accessor)
   (when slot-names
     (cons (let* ((slot-name (car slot-names))
                  (accessor-name (concat-symbol type-name (concat-symbol '- slot-name))))
-            (if raw-slot-access?
-                `(define-form ,accessor-name (obj)
-                   (list 'oop-at obj ,slot-index))
-              `(define-form ,accessor-name (obj)
-                 (list 'slot-value ',type-name ',slot-name obj))))
-          (%make-accessor-forms type-name (cdr slot-names) (+ 1 slot-index) raw-slot-access?))))
+            (case accessor
+              (slot-value
+               `(define-form ,accessor-name (obj)
+                  (list 'slot-value ',type-name ',slot-name obj)))
+              (else                     ; a cell-at or oop-at accessor: no typecheck
+               `(define-form ,accessor-name (obj)
+                  (list ',accessor obj ,slot-index)))))
+          (%make-accessor-forms type-name (cdr slot-names) (+ 1 slot-index) accessor))))
 
 (define <type>)
 (define <record>)
@@ -77,8 +79,8 @@
 
 ;; define temporary, non-typechecking accessors for <type> and <record>
 (eval `(let ()
-         ,@(%make-accessor-forms	'<type>		slots-of-<type>		0				true)
-         ,@(%make-accessor-forms	'<record>	slots-of-<record>	(list-length slots-of-<type>)	true)))
+         ,@(%make-accessor-forms	'<type>		slots-of-<type>		0				'oop-at)
+         ,@(%make-accessor-forms	'<record>	slots-of-<record>	(list-length slots-of-<type>)	'oop-at)))
 
 (assert <type>-name)
 
@@ -279,7 +281,7 @@
     ((subtype? (type-of type) <type>)	0)
     (else				(error "type/slot-count-of-instances: called with something unexpected: " type))))
 
-(define-function %make-record-accessors (type raw-slot-access?)
+(define-function %make-record-accessors (type accessor)
   (assert (subtype? (type-of type) <record>) "%make-record-accessors called with a non-record type " type)
   (%make-accessor-forms (<type>-name type)
                         (<record>-direct-slots type)
@@ -287,12 +289,12 @@
                                  (subtype? (<record>-super type) <record>)
                                  (record/effective-slot-count (<record>-super type)))
                             0)
-                        raw-slot-access?))
+                        accessor))
 
 ;; redefine the preliminary bootstrap accessors with full featured ones
 (eval `(let ()
-         ,@(%make-record-accessors <type> false)
-         ,@(%make-record-accessors <record> false)))
+         ,@(%make-record-accessors <type> 'slot-value)
+         ,@(%make-record-accessors <record> 'slot-value)))
 
 (verbosity 2 (warn "type registry is alive\n"))
 
@@ -339,18 +341,26 @@
     (set slots (map-with expand slots *env*))
     (set slots (list-remove () slots))
     (let ((record-type		(new-<record> name (eval super) slots))
-          (raw-slot-access?	false))
+          (accessor		'slot-value))
       (list-do prop props
         (case prop
-          (raw-slot-access	(set raw-slot-access? true))
+          (cell-slot-access	(set accessor 'cell-at))
           (else			(error "define-record: unexpected property "prop))))
       ;; so that it's already available at expand time...
       (eval `(define ,name ,record-type))
       ;; ...and at runtime.
       `(let ((type-obj ,record-type))
          (define ,name type-obj)
-         ,@(%make-record-accessors record-type raw-slot-access?)
+         ,@(%make-record-accessors record-type accessor)
          type-obj))))
+
+;; A memory layout maps a cell address to cell offsets, for code that works
+;; with the target's raw memory layout (e.g. <header>): it has no instances,
+;; no identity, no typecheck and no value semantics. It shares the record
+;; slot machinery; its accessors read cells.
+(define-form define-memory-layout (name super slots)
+  ;; KLUDGE we punt by mapping it to DEFINE-RECORD
+  `(define-record ,name ,super ,slots cell-slot-access))
 
 ;;; immediate type (i.e. a word with some tag bits)
 

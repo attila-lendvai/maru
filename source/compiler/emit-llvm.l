@@ -658,7 +658,7 @@
 				(println "	"$reg6" = inttoptr i64 "$reg5" to %oop")))
 
 ;; args: ptr, celloffset
-(define-instruction LOAD-OOP	(true 4 true)
+(define-instruction LOAD-CELL	(true 4 true)
   ((LOCAL LOCAL)		(println "	"$reg1" = bitcast %oop "$1" to [0 x %oop]*")
 				(println "	"$reg2" = ptrtoint %oop "$2" to %word")
 				(println "	"$reg3" = getelementptr [0 x %oop], [0 x %oop]* "$reg1", %word 0, %word "$reg2)
@@ -699,7 +699,7 @@
 				(println "	"$reg6" = inttoptr i64 "$reg5" to %oop")))
 
 ;; args: ptr, celloffset, value
-(define-instruction STORE-OOP	(true 4 true)
+(define-instruction STORE-CELL	(true 4 true)
   ((LOCAL LOCAL LOCAL)		(println "	"$reg1" = bitcast %oop "$1" to [0 x %oop]*")
 				(println "	"$reg2" = ptrtoint %oop "$2" to %word")
 				(println "	"$reg3" = getelementptr [0 x %oop], [0 x %oop]* "$reg1", %word 0, %word "$reg2)
@@ -907,7 +907,7 @@
       ;; feature is disabled then it's just a raw function pointer to
       ;; be called.
       (gen BITCAST '%oop "%\"<target-function>\"*")
-      (gen LOAD-OOP (LITERAL program-code-offset)))
+      (gen LOAD-CELL (LITERAL program-code-offset)))
     (gen CALL $ arg-regs)
     ()))
 
@@ -1193,7 +1193,7 @@
               (u32-at		,LOAD-U32)
               ,@(when-at-expand (= 64 (target-value target/cell-size/bits))
                   `((u64-at ,LOAD-U64)))
-              (oop-at		,LOAD-OOP)
+              (cell-at		,LOAD-CELL)
              )
              ;; ternary
              ((set-char-at	,STORE-U8)
@@ -1201,7 +1201,7 @@
               (set-u32-at	,STORE-U32)
               ,@(when-at-expand (= 64 (target-value target/cell-size/bits))
                   `((set-u64-at ,STORE-U64)))
-              (set-oop-at	,STORE-OOP)
+              (set-cell-at	,STORE-CELL)
              ))))
       (list->array
        (map (lambda (arity-line)

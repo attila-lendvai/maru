@@ -7,9 +7,8 @@
 ;;; GC header
 ;;;
 ;; TODO merge flags and the type id into one cell
-(define-record <header> ()
-  (next size flags type (when-at-expand (feature object-canary) canary))
-  raw-slot-access)
+(define-memory-layout <header> ()
+  (next size flags type (when-at-expand (feature object-canary) canary)))
 
 (define-constant size-of-<header> (words-to-bytes (record/effective-slot-count <header>)))
 
@@ -242,15 +241,15 @@
                      (safety 2 (or (not (= 0 (<header>-type header))) (fatal "gc/mark-and-trace: encountered an object with zero type: " (pointer header))))
                      (while index
                        (decr index)
-                       (gc/debug (platform/diag-print "@"index" "(pointer (oop-at obj index))"\n"))
-                       ;; (safety 3 (let ((next (oop-at obj index)))
+                       (gc/debug (platform/diag-print "@"index" "(pointer (cell-at obj index))"\n"))
+                       ;; (safety 3 (let ((next (cell-at obj index)))
                        ;;             (unless (or (immediate? next)
                        ;;                         (< 1000 next))
                        ;;               (libc/fprintf libc/stderr "gc/mark-and-trace: about to recurse on bogus value: %p; found in the slot %ld of object %p of type %ld\n"
                        ;;                             next index obj (<header>-type header))
                        ;;               ;; enter the debugger
-                       ;;               (oop-at 0 0))))
-                       (gc/mark-and-trace (oop-at obj index))))))))))
+                       ;;               (cell-at 0 0))))
+                       (gc/mark-and-trace (cell-at obj index))))))))))
 
 (define-function gc/collect ()
   (unless (< 0 gc/disable-count)
@@ -261,8 +260,8 @@
     (gc/debug (platform/diag-print "about to mark "gc/root-count" gc roots stored at "(pointer gc/roots)"\n"))
     (gc/mark-and-trace gc/roots) ; even though it's an opaque, we still need to mark the vector itself
     (for (i 0 gc/root-count)
-      (let* ((root-ptr	(oop-at gc/roots i))
-             (root	(oop-at root-ptr 0)))
+      (let* ((root-ptr	(cell-at gc/roots i))
+             (root	(cell-at root-ptr 0)))
         (gc/debug (platform/diag-print "mark gc root "i" : "(pointer root-ptr)" -> "(pointer root)" ("(pointer (gc/header-of root))")\n"))
         (gc/mark-and-trace root)))
     (gc/debug (platform/diag-print "finished marking gc roots\n"))
@@ -360,7 +359,7 @@
   ;; register a pointer to a place that will hold a root
   ;; object. gc/let* uses this.
   (gc/debug (platform/diag-print "gc/push-root "gc/root-count", place "(pointer ptr)"\n"))
-  (set (oop-at gc/roots gc/root-count) ptr)
+  (set (cell-at gc/roots gc/root-count) ptr)
   (incr gc/root-count)
   ;; make sure that there's always space for the next root because otherwise our call to gc/allocate
   ;; could initiate a gc/collect and collect the object before it becomes reachable/protected through the root vector
@@ -371,8 +370,8 @@
   (gc/debug (platform/diag-print "gc/pop-root "gc/root-count" at "(pointer ptr)))
   (safety 2 (assert (< 0 gc/root-count) "root table underflow"))
   (decr gc/root-count)
-  (safety 2 (assert (= ptr (oop-at gc/roots gc/root-count)) "non-lifo root"))
-  (set (oop-at gc/roots gc/root-count) ()))
+  (safety 2 (assert (= ptr (cell-at gc/roots gc/root-count)) "non-lifo root"))
+  (set (cell-at gc/roots gc/root-count) ()))
 
 ;; The image carries the heap's trailing free chunk when IMAGE? is true:
 ;; validate it and anchor the allocator there. Otherwise (the genesis
@@ -391,9 +390,9 @@
     (if image?
         (let ()
           ;; the free chunk the image ends with closes the ring
-          (safety 1 (assert (= start (oop-at free 0))))
-          (safety 1 (assert (= (- (- end free) header-size) (oop-at free 1))))
-          (safety 1 (assert (= 0 (oop-at free 2))))
+          (safety 1 (assert (= start (cell-at free 0))))
+          (safety 1 (assert (= (- (- end free) header-size) (cell-at free 1))))
+          (safety 1 (assert (= 0 (cell-at free 2))))
           (set gc/allocation-cursor free))
       (let ()
         (set gc/allocation-cursor start)

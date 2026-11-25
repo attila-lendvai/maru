@@ -70,7 +70,7 @@
   (let ((obj (gc/allocate type-id (words-to-bytes cell-count) true)))
     (cond
       ((= 1 cell-count)
-       (set (oop-at obj 0) payload))
+       (set (cell-at obj 0) payload))
       ((is <array> payload)
        ;; NOTE avoid ARRAY-AT: this file is compiled before the array
        ;; vm-functions exist in the target, so a call would resolve to
@@ -78,7 +78,7 @@
        (let ((elements	(<array>-elements payload))
              (index	0))
          (while (< index cell-count)
-           (set (oop-at obj index) (oop-at elements index))
+           (set (cell-at obj index) (cell-at elements index))
            (incr index))))
       (else
        (error "%allocate-boxed-cells: a multi-cell payload must be an <array>, got "
@@ -89,8 +89,8 @@
 ;; image. The payload is raw; the low half goes into cell 0.
 (define-function %allocate-two-cell-word (type-id lo hi)
   (let ((obj (gc/allocate type-id (words-to-bytes 2) true)))
-    (set (oop-at obj 0) lo)
-    (set (oop-at obj 1) hi)
+    (set (cell-at obj 0) lo)
+    (set (cell-at obj 1) hi)
     obj))
 
 (define-form box (type-name payload)
@@ -113,7 +113,7 @@
     (cond
       ((is <boxed-type> type)
        (if (single-cell-boxed-type? type)
-           `(oop-at ,(if (feature typecheck-slot-access)
+           `(cell-at ,(if (feature typecheck-slot-access)
                          `(%accessor-typecheck ,(<type>-slave-id type) ,obj)
                        obj)
                     0)
@@ -154,10 +154,10 @@
 
 ;; TODO explain why these are needed, and how they are faster than the
 ;; accessor... or just get rid of them.
-(define-form get/head		(obj)		(if (< *safety* 2)		`(oop-at ,obj ,(record/slot-index <pair> 'head))	`(<pair>-head ,obj)))
-(define-form put/head		(obj val)	(if (< *safety* 2)	    `(set-oop-at ,obj ,(record/slot-index <pair> 'head) ,val)	`(set (<pair>-head ,obj) ,val)))
-(define-form get/tail		(obj)		(if (< *safety* 2)		`(oop-at ,obj ,(record/slot-index <pair> 'tail))	`(<pair>-tail ,obj)))
-(define-form put/tail		(obj val)	(if (< *safety* 2)	    `(set-oop-at ,obj ,(record/slot-index <pair> 'tail) ,val)	`(set (<pair>-tail ,obj) ,val)))
+(define-form get/head		(obj)		(if (< *safety* 2)		`(cell-at ,obj ,(record/slot-index <pair> 'head))	`(<pair>-head ,obj)))
+(define-form put/head		(obj val)	(if (< *safety* 2)	    `(set-cell-at ,obj ,(record/slot-index <pair> 'head) ,val)	`(set (<pair>-head ,obj) ,val)))
+(define-form get/tail		(obj)		(if (< *safety* 2)		`(cell-at ,obj ,(record/slot-index <pair> 'tail))	`(<pair>-tail ,obj)))
+(define-form put/tail		(obj val)	(if (< *safety* 2)	    `(set-cell-at ,obj ,(record/slot-index <pair> 'tail) ,val)	`(set (<pair>-tail ,obj) ,val)))
 
 ;; KLUDGE u32 mask written as 0xffffffff on a 32-bit host reads that
 ;; literal as -1. this way it's identical on every host.
@@ -172,13 +172,13 @@
 ;; (define-function <u64>-lo (value)
 ;;   (if-at-expand (single-cell-boxed-type? <u64>)
 ;;       (box <u32> (bitwise-and (unbox <u64> value) (%u32-mask)))
-;;     (box <u32> (oop-at value 0))))
+;;     (box <u32> (cell-at value 0))))
 
 ;; (define-function <u64>-hi (value)
 ;;   (if-at-expand (single-cell-boxed-type? <u64>)
 ;;       (box <u32> (bitwise-and (arithmethic-shift-right (unbox <u64> value) 32)
 ;;                               (%u32-mask)))
-;;     (box <u32> (oop-at value 1))))
+;;     (box <u32> (cell-at value 1))))
 
 ;; (define-function unbox-integer (value)
 ;;   (typecase value

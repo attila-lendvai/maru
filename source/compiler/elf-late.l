@@ -326,7 +326,7 @@
               (u32-at		,LOAD-U32)
               ,@(when-at-expand (= 64 (target-value target/cell-size/bits))
                   `((u64-at ,LOAD-U64)))
-              (oop-at		,LOAD-OOP)
+              (cell-at		,LOAD-CELL)
              )
              ;; ternary
              ((set-char-at	,STORE-U8)
@@ -334,7 +334,7 @@
               (set-u32-at	,STORE-U32)
               ,@(when-at-expand (= 64 (target-value target/cell-size/bits))
                   `((set-u64-at ,STORE-U64)))
-              (set-oop-at	,STORE-OOP)
+              (set-cell-at	,STORE-CELL)
              ))))
       (list->array
        (map (lambda (arity-line)

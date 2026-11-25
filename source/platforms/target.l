@@ -5,6 +5,11 @@
 (define false (form () (lambda _ (<immediate-type>-tag-value <nil>))))
 (define true  (form () (lambda _ 1)))
 
+(when-at-expand evolving?
+  ;; so that OOP-AT usage fails loudly
+  (define oop-at ())
+  (define set-oop-at ()))
+
 (safety 1
   (assert (not (= *globals* *slave-env*)))
   (assert (not (= *globals* (host-value *slave-env*))))
@@ -78,6 +83,9 @@
 ;; install stubs for the +special-forms+, and also for some primitive functions,
 ;; so that any accidental use of them will result in an early and useful error message.
 (list-do name '(return address-of address-of-location u8-at set-u8-at u32-at set-u32-at u64-at set-u64-at
+                ;; the raw cell accessor of the memory layouts: a compiler
+                ;; special operator, never callable from interpreted code.
+                cell-at set-cell-at
                 arithmethic-shift-left arithmethic-shift-right
                 stack-pointer-on-entry
                 C-string                ; zero terminated C string

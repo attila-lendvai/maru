@@ -121,8 +121,8 @@
 
 (define-test compile/local-call/3
     (let ((buf (platform/acquire-memory 16)))
-      (set (oop-at buf 0) sum-of-three)
-      ((oop-at buf 0) 10 30 2))
+      (set (cell-at buf 0) sum-of-three)
+      ((cell-at buf 0) 10 30 2))
   42)
 
 ;; The standalone emission (elf-emission-type=standalone) has no link
@@ -143,7 +143,7 @@
   (define-function libc/get_stdout ()		(libc/fdopen 1 (C-string "w")))
   (define-function libc/get_stderr ()		(libc/fdopen 2 (C-string "w")))
   (define-C-function libc/__errno_location	* __errno_location ())
-  (define-function libc/get_errno ()		(oop-at (libc/__errno_location) 0))
+  (define-function libc/get_errno ()		(cell-at (libc/__errno_location) 0))
   (define-C-function libc/chdir			int chdir (*))
 
   (define-C-function libc/getcwd		* getcwd (* size_t))
@@ -155,7 +155,7 @@
       ;; aarch64; the wrapper's contract only needs a plausible mtime
       (let ((buf (libc/malloc 144)))
         (if (= 0 (libc/stat path buf))
-            (oop-at buf 10)
+            (cell-at buf 10)
           -1))))
 
   (define-test compile/foreign-direct-libc/1
@@ -220,7 +220,7 @@
 
 (define-test compile/address-of/1
     (let ((x 42))
-      (oop-at (address-of x) 0))
+      (cell-at (address-of x) 0))
   42)
 
 ;; The genesis holds the objects the builder creates: string literals,
@@ -250,14 +250,14 @@
 (define-test compile/genesis/1
     (let* ((first	(address-of-location 'heap-image-start))
            (static-end	(address-of-location 'static-space-end))
-           (empty?	(= 0 (oop-at first 0)))
+           (empty?	(= 0 (cell-at first 0)))
            (chunk	first)
            (count	0)
            (ok		true))
       (while (and ok (if empty? false (< count 1000))
                   (if (= chunk static-end) false true))
-        (let ((next	(oop-at chunk 0))
-              (type	(oop-at chunk 3)))
+        (let ((next	(cell-at chunk 0))
+              (type	(cell-at chunk 3)))
           (if (and (< chunk static-end)
                    (< next (+ static-end 1))
                    (or (= type +genesis/data-type-id+)
@@ -279,31 +279,31 @@
              (= chunk static-end)
              ;; the first chunk is the root vector: <data>, used and
              ;; opaque, one word per root (the builder starts with 32)
-             (= +genesis/data-type-id+ (oop-at first 3))
-             (= 3 (oop-at first 2))
-             (= (* 32 target/cell-size/bytes) (oop-at first 1))
+             (= +genesis/data-type-id+ (cell-at first 3))
+             (= 3 (cell-at first 2))
+             (= (* 32 target/cell-size/bytes) (cell-at first 1))
              ;; the trailing free chunk closes the ring and its payload
              ;; reaches heap-image-end
-             (= first (oop-at static-end 0))
-             (= 0 (oop-at static-end 2))
-             (< 0 (oop-at static-end 1))
+             (= first (cell-at static-end 0))
+             (= 0 (cell-at static-end 2))
+             (< 0 (cell-at static-end 1))
              (= (address-of-location 'heap-image-end)
                 (+ static-end
-                   (+ +genesis/header-bytes+ (oop-at static-end 1)))))))
+                   (+ +genesis/header-bytes+ (cell-at static-end 1)))))))
   true)
 
 (define-test compile/address-of/2
     (let ((x 42))
-      (set (oop-at (address-of x) 0) 43)
+      (set (cell-at (address-of x) 0) 43)
       x)
   43)
 
 (define-test compile/address-of/3
-    (oop-at (address-of global42) 0)
+    (cell-at (address-of global42) 0)
   42)
 
 (define-function compile/address-of/4/helper (arg)
-  (oop-at (address-of arg) 0))
+  (cell-at (address-of arg) 0))
 
 (define-test compile/address-of/4
     (compile/address-of/4/helper 142)
@@ -600,8 +600,8 @@
 ;; NOTE one must be careful with those 0x123 constants when <long> is tagged, i.e. smaller than the target's word size
 ;; NOTE a 32 bit eval cannot read 64 bit numbers, so we need to >> everything by 32 bits there
 ;; NOTE shifting right is signed
-(define-test compile/oop-at/1
-    (bitwise-shift (oop-at (C-string "0123456789abcdefghijklmnopqrst") 0)
+(define-test compile/cell-at/1
+    (bitwise-shift (cell-at (C-string "0123456789abcdefghijklmnopqrst") 0)
                    (- (- target/cell-size/bits 32)))
   (case target/cell-size/bits
     (32 (if target/little-endian? 0x33323130 0x30313233))
@@ -610,18 +610,18 @@
     ;;  (if target/little-endian? 0x3736353433323130 0x303132334353637))
     (64 (if target/little-endian? 0x37363534 0x3031323))))
 
-(define-test compile/oop-at/2
-    (bitwise-shift (oop-at (C-string "0z0000x01z1111x12z2222x23z3333x3") 1)
+(define-test compile/cell-at/2
+    (bitwise-shift (cell-at (C-string "0z0000x01z1111x12z2222x23z3333x3") 1)
                    (- (- target/cell-size/bits 32)))
   (case target/cell-size/bits
     (32 (if target/little-endian? 0x30783030 0x30307830))
     (64 (if target/little-endian? 0x31783131 0x317a3131))))
 
 (when-at-expand (feature platform/libc)
-  (define-test compile/set-oop-at/1
+  (define-test compile/set-cell-at/1
       (let* ((buf (libc/strdup (C-string "0123456789abcdefghijklmnopqrst")))
              (value 0x316b756b))        ; "1kuk"
-        (set (oop-at buf 1) value)
+        (set (cell-at buf 1) value)
         (libc/strcmp buf
                      (case target/cell-size/bits
                        (32 (if target/little-endian?
@@ -633,11 +633,11 @@
                              (C-string "TODO fill me in"))))))
     0)
 
-  (define-test compile/set-oop-at/2
+  (define-test compile/set-cell-at/2
       (let* ((buf (libc/strdup (C-string "0123456789abcdefghijklmnopqrst")))
              (value 0x316b756b)         ; "1kuk"
              (index 2))
-        (set (oop-at buf index) value)
+        (set (cell-at buf index) value)
         (libc/strcmp buf
                      (case target/cell-size/bits
                        (32 (if target/little-endian?
@@ -650,29 +650,29 @@
     0)
   )
 
-(define-test compile/set-oop-at/return-value
+(define-test compile/set-cell-at/return-value
     (let* ((buf (platform/acquire-memory 16))
            (value 999))
-      (set (oop-at buf 0) value))
+      (set (cell-at buf 0) value))
   999)
 
-(define-test compile/set-oop-at/3
+(define-test compile/set-cell-at/3
     (let* ((buf (platform/acquire-memory 16)))
-      (set (oop-at buf 0) 9940)
-      (set (oop-at buf 1) 2)
-      (+ (oop-at buf 0)
-         (oop-at buf 1)))
+      (set (cell-at buf 0) 9940)
+      (set (cell-at buf 1) 2)
+      (+ (cell-at buf 0)
+         (cell-at buf 1)))
   9942)
 
-(define-test compile/set-oop-at/4
+(define-test compile/set-cell-at/4
     (let* ((place (platform/acquire-memory 16)))
-      (set (oop-at place 0) 42))
+      (set (cell-at place 0) 42))
   42)
 
-(define-test compile/set-oop-at/5
+(define-test compile/set-cell-at/5
     (let* ((place (platform/acquire-memory 16))
            (value 42))
-      (set (oop-at place 0) value))
+      (set (cell-at place 0) value))
   42)
 
 (define-test compile/set/bug/1
@@ -817,7 +817,7 @@
 (define-function main (argc argv)
   (platform/diag-print "Printing test command line args:\n")
   (for (i 0 argc)
-    (platform/diag-print "  "i" "(string (oop-at argv i))"\n"))
+    (platform/diag-print "  "i" "(string (cell-at argv i))"\n"))
 
   (when uninitialized-global
     (failure "uninitialized-global is "uninitialized-global))
