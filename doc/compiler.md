@@ -29,7 +29,7 @@ Backends:
 
 ## Literal values understood by the compiler
 
- - `()`, i.e. `nil`, which is compiled to the `<undefined>` value in
+ - `()`, i.e. `nil`, which is compiled to the `<nil>` value in
    the target, which is the integer zero to keep our sanity with
    comparisons in the lower realm.
 
@@ -236,7 +236,7 @@ Maru is dinamically typed, and currently there's no static
 typechecking in its compilation. This will hopefully change.
 
 Unsurprisingly, types are represented in the target by their *type
-id*'s, i.e. by cell-sized integers. The `<undefined>` type doesn't
+id*'s, i.e. by cell-sized integers. The `<nil>` type doesn't
 necessarily need to be assigned the zero type id, but its single valid
 value is the zero cell in the target, and `()`, aka `false` in the
 evaluator.

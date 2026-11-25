@@ -67,7 +67,7 @@
    We can do this because pointers to cells must be aligned, so the 3
    least significant bits of 32 bit pointers are zero, while 64 bit
    pointers have 4 such bits. It makes sense to use those bits to
-   encode 8-16 types (e.g a fixed bit integer, or the *<undefined>*
+   encode 8-16 types (e.g a fixed bit integer, or the *<nil>*
    marker), right into the pointer.
 
  - *cell*: one raw machine cell of the target; the unit of memory

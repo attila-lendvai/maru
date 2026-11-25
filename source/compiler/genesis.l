@@ -124,7 +124,7 @@
 ;;;
 
 (define genesis/string-type (eval-in-slave '<string>))
-(define genesis/undefined-type (eval-in-slave '<undefined>))
+(define genesis/nil-type (eval-in-slave '<nil>))
 (define genesis/long-type (eval-in-slave '<long>))
 
 (define-function genesis/wrap-oop (cell type)
@@ -246,7 +246,11 @@
           (<genesis-oop>	(genesis/write-long offset (<genesis-oop>-offset value)))
           (<target-cell>	(genesis/write-cell offset value))
           (<long>		(genesis/write-long offset value))
-          (<undefined>		(genesis/write-long offset 0))
+          ;; The nil type's name depends on where the host env was
+          ;; bootstrapped from: a host dir belonging to the previous stage
+          ;; knows only <undefined>, our own tree knows <nil>.
+          ((if-at-expand evolving? <undefined> <nil>)
+           (genesis/write-long offset 0))
           (else
            (error "genesis/set-oop-at: not a target word: "value", of type: "(type-of value)))))
     (genesis/host-set-oop-at base index value)))
@@ -423,7 +427,7 @@
        (let ((raw (genesis/cell->host obj)))
          (cond
            ((zero? raw)
-            genesis/undefined-type)
+            genesis/nil-type)
            ;; <long> is the only tagged immediate type here.
            ((not (zero? (bitwise-and raw (- genesis/cell-bytes 1))))
             genesis/long-type)

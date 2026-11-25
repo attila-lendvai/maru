@@ -489,7 +489,17 @@
 ;; hopefully also simplify the bootstrapping dance above.
 (define-type		<data>)					; opaque blob; string/memory-block elements, buffers, the gc root vector
 
-(define-immediate	<undefined>		0 ())		; nil tag-width means that it's an entire word of a well-known value; in this case zero
+;; The unit type: exactly one value, and it is (), which serves as the
+;; empty list, false, and the empty-cell (null) marker. No tag width: the
+;; whole cell is the well-known value 0. Zero because zeroed memory is a
+;; valid nil-filled region (bss, fresh pages, the stage-0 seed,
+;; clear-cells), because nil then coincides with the null pointer, and
+;; because the falsity test is one comparison. The price is that nil,
+;; null and uninitialised are indistinguishable at the cell level: code
+;; that means "this cell is empty" says NIL?, it does not test the
+;; truthiness of a raw cell. Not CL's nil, which as a type denotes the
+;; empty type.
+(define-immediate	<nil>		0 ())
 (if-at-expand true
   (define-immediate	<long>			1 1)
   (define-boxed-word	<long>))				; provides a full-word integer, but bootstrap is about 25% slower
@@ -550,8 +560,8 @@
 ;; (= type (type-of obj)).
 ;; The tested value is () itself, not the literal 0: 0 is a number, ()
 ;; is the nil cell. The () literal is encoded from the nil type's
-;; declaration (COMPILE-OBJECT <undefined> emits the immediate type's
-;; tag value), so this stays correct if nil ever becomes a tagged value.
+;; declaration (the compiler emits the immediate type's tag value), so
+;; this stays correct if nil ever becomes a tagged value.
 ;; NOTE if this is ever used in the genesis env it needs a shim: a raw
 ;; cell read there is a host object, and (= () carrier) is false.
 (define-form nil? (obj)
@@ -576,7 +586,7 @@
              (42	,<long>)
              (t		,<symbol>)
              ((1)	,<pair>)
-             (()	,<undefined>)
+             (()	,<nil>)		; the empty list: the host's () maps to the slave's nil
              )
     (apply (lambda (instance type)
              (set (array-at %type-id-map/host->slave (type-id-of instance))

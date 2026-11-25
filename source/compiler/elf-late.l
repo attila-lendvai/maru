@@ -414,7 +414,10 @@
 
 ;; TODO a lot of this is the same in the 32 bits
 (define-method compile-definition <type>		(name -c-)	) ; we don't need (target-value <type>) here because <type> is "reused" by the slave from the host
-(define-method compile-definition <undefined>		(name -c-)	(compile-definition (target-value false) name -c-))
+;; The nil type's name depends on where the host env was bootstrapped
+;; from: a host dir belonging to the previous stage knows only <undefined>,
+;; our own tree knows <nil>. Pick the one this host env knows.
+(define-method compile-definition (if-at-expand evolving? <undefined> <nil>)	(name -c-)	(compile-definition (target-value false) name -c-))
 
 (define-method compile-definition <long> (name -c-)
   (with-current-segment (if (= 0 self) 'bss 'data)
@@ -437,7 +440,7 @@
              (typecase obj
                (<long>		(compile-object obj -c-))
                (<expr>		(compile-expr   obj () -c-))
-               (<undefined>	(compile-object obj -c-))
+               ((if-at-expand evolving? <undefined> <nil>)	(compile-object obj -c-))
                (else (error "compile-array: don't know how to compile: "obj))))))
     compiled))
 

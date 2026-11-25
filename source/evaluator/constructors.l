@@ -131,7 +131,7 @@
                                  (offset <long> (if (is <env> parent)
                                                     (unbox <long> (<env>-offset parent))
                                                   0)))
-  (safety 2 (assert (or (is <env> parent) (is <undefined> parent))))
+  (safety 2 (assert (or (is <env> parent) (nil? parent))))
   (make/heap <env>
     (parent	parent)
     (level	(box <long> (if (is <env> parent)

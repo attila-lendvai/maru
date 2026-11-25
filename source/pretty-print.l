@@ -11,7 +11,7 @@
 	(port-write p (symbol->string n))
       (port-write p "<type="(number->string t)">"))))
 
-(define-method do-pretty <undefined>	(port col)	(port-write port "()"))
+(define-method do-pretty <nil>	(port col)	(port-write port "()"))
 (define-method do-pretty <long>		(port col)	(port-write port (number->string self)))
 (define-method do-pretty <lower-cell>	(port col)	(port-write port "0x"(number->string (lower-cell->long self) 16)))
 (define-method do-pretty <double>	(port col)	(port-write port (double->string self)))

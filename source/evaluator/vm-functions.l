@@ -711,7 +711,7 @@
   (let ((lower-array (memory-block 4))
         (i offset))
     (typecase obj
-      (<undefined>) ; empty list
+      (<nil>) ; empty list
       (<array>
        (let ((limit (+ 1 (array-length obj))))
          (while (< i limit)

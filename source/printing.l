@@ -67,7 +67,7 @@
                                         types)))))
   ;; by default redirect the printing of these types to the do-print primfn of the evaluator.
   ;; TODO i removed  <target-function> from here; what are the negative consequences?
-  (redirect <undefined> <string> <symbol> <long> <array> <variable>))
+  (redirect <nil> <string> <symbol> <long> <array> <variable>))
 
 (with-forms ((redirect (types `(let ()
                                  ,@(map (lambda (type)
@@ -75,7 +75,7 @@
                                              (primitive/dump-all stream self)))
                                         types)))))
   ;; by default redirect the dumping of these types to the do-print primfn of the evaluator.
-  (redirect <undefined> <string> <symbol> <long> <array>))
+  (redirect <nil> <string> <symbol> <long> <array>))
 
 (define-print-method <fixed>	(print-all -stream- "<fixed "self.function">"))
 (define-print-method <selector>	(print-all -stream- "<selector "self.name">"))

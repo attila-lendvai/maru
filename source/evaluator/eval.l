@@ -693,7 +693,7 @@
   (let ((type (type-of exp)))
     ;; TODO use typecase
     (cond
-      ((= type <undefined>)	exp)
+      ((= type <nil>)	exp)
       ((= type <long>)		exp)
       ((= type <string>)	exp)
       ((= type <variable>)	(eval/variable exp ctx))

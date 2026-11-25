@@ -156,5 +156,8 @@
 (define-method compile-object <string> (-c-)
   (emit-object/C-string self -c-))
 
-(define-method compile-object <undefined> (-c-)
+;; The nil type's name depends on where the host env was bootstrapped
+;; from: a host dir belonging to the previous stage knows only <undefined>,
+;; our own tree knows <nil>. Pick the one this host env knows.
+(define-method compile-object (if-at-expand evolving? <undefined> <nil>) (-c-)
   (LI64 (target-value false)))

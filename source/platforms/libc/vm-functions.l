@@ -5,7 +5,7 @@
 ;;         (arg ()))
 ;;     ;; TODO use typecase
 ;;     (cond
-;;       ((= typ <undefined>))
+;;       ((= typ <nil>))
 ;;       ((= typ <long>)		(set arg (unbox <long> oarg)))
 ;;       ((= typ <string>)		(set arg (string->C-string oarg)))
 ;;       ((= typ <symbol>)		(set arg (unbox <symbol> oarg)))

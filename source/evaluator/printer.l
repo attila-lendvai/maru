@@ -25,7 +25,7 @@
     (let ((type (type-of obj)))
       ;; TODO use typecase
       (cond
-        ((= type <undefined>)		($put-all stream "()"))
+        ((= type <nil>)		($put-all stream "()"))
         ((= type <long>)		($put-all stream (long->string (unbox <long> obj))))
         ((= type <u32>)			($put-all stream "0x"(long->string* (unbox <u32> obj) 16)))
         (when-at-expand (= 64 target/cell-size/bits)

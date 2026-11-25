@@ -64,7 +64,7 @@
 							(unit-assert (= +end+ ($peek s)))
 							(unit-assert (= +end+ ($next s)))))
 
-(define-method $source-position <undefined> ())
+(define-method $source-position <nil> ())
 
 (define-method $source-position <string-stream> ()
   (cons "<string>" self.position))

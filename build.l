@@ -310,7 +310,9 @@
 
 (define-method to-string <backend>	() self.name)
 (define-method to-string <platform>	() self.name)
-(define-method to-string <undefined>	() "false")
+(if-at-expand (defined? '<nil>)          ; evolving?
+    (define-method to-string <nil>	() "false")
+  (define-method to-string <undefined>	() "false"))
 (define-method to-string <symbol>	() (symbol->string self)) ; this covers true
 
 ;;;

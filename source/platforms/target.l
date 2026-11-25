@@ -1,6 +1,8 @@
 ;;; -*- mode: lisp; coding: us-ascii -*-
 
-(define false (form () (lambda _ (<immediate-type>-tag-value <undefined>))))
+;; FALSE is the nil value; its cell is derived from the nil type's
+;; declaration in TYPES.L, so false and the empty cell are one thing.
+(define false (form () (lambda _ (<immediate-type>-tag-value <nil>))))
 (define true  (form () (lambda _ 1)))
 
 (safety 1
