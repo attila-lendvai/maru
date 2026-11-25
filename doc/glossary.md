@@ -39,7 +39,7 @@
 
     - LLVM bitcode compiled to some (!) 64 bit arch + *libc* (*libc*
       itself is independent of the specific arch, it (mostly) only
-      depends on the word size of the target)
+      depends on the cell size of the target)
 
     - 32 bit C99 code; and the Linux kernel
 
@@ -59,23 +59,27 @@
    because it's not running under the authority/supervision of the
    host)
 
- - *oop*: Ordinary Object Pointer, a managed pointer pointing to a
-   valid value in the Maru VM. Note that in case of
-   *<immediate-type>*s the pointee is packed/encoded right into the
-   machine word itself that is otherwise pointing to another address
-   in the heap. Such "pointers" are marked by their least significant
-   bits. We can do this because pointers to machine words must be
-   aligned, so the 3 least significant bits of 32 bit pointers are
-   zero, while 64 bit pointers have 4 such bits. It makes sense to use
-   those bits to encode 8-16 types (e.g a fixed bit integer, or the
-   *<undefined>* marker), right into the pointer.
+ - *oop*: a tagged target value: either an Ordinary Object Pointer (a
+   managed pointer to a heap object), or a tagged immediate. In case of
+   *<immediate-type>*s the payload is packed/encoded right into the
+   cell itself that is otherwise pointing to another address in the
+   heap. Such "pointers" are marked by their least significant bits.
+   We can do this because pointers to cells must be aligned, so the 3
+   least significant bits of 32 bit pointers are zero, while 64 bit
+   pointers have 4 such bits. It makes sense to use those bits to
+   encode 8-16 types (e.g a fixed bit integer, or the *<undefined>*
+   marker), right into the pointer.
 
- - *word*: the natural data size the target architecture; e.g. 64 bits
-   for `x86_64`. Must be equal to the size of a pointer.
+ - *cell*: one raw machine cell of the target; the unit of memory
+   addressing and of cell indexing. Its size is the target's natural
+   data size, e.g. 64 bits for `x86_64`, and equals the size of a
+   pointer. Pre-existing identifiers such as `words-to-bytes` and
+   `bytes-to-words` still say word.
 
- - *long*: a signed integer of the size of a *word* in the target.
+ - *long*: a signed integer of the size of a *cell* in the target.
 
- - *oop-at*: pointer dereferencing primitive
+ - *oop-at*: reads the cell at a cell index of an object, interpreting
+   it as an oop.
 
  - `*foo*` is a global variable
  - `+foo+` is a constant

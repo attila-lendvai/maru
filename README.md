@@ -347,7 +347,9 @@ new features. Some that are worth mentioning:
     (see this [couple of page summary](https://github.com/fare/climbing), or
     see his [page on reflection](http://fare.tunes.org/reflection.html))
     
-  - Maybe rename *long* throughout the project. To *word* or *cell*?
+  - Maybe rename *long* throughout the project. If that happens, *cell*
+    is the term for the raw machine cell (see the terminology rule in
+    AGENTS.md; *word* is not used for it).
 
 </details>
 

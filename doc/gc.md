@@ -22,14 +22,14 @@ contains raw data, or a full object with an <object-header>.
 
 ```
 (define-record <chunk-header> ()
-  (next size [payload type and flags packed into one word]))
+  (next size [payload type and flags packed into one cell]))
 
 (define-record <object-header> ()
   (descriptor (when-at-expand feature/object-canary canary)))
 
 (define-record <object-descriptor> ()
   (type-id
-  [description for the GC about which word contains an OOP to be walked]
+  [description for the GC about which cell contains an OOP to be walked]
   ))
 ```
 

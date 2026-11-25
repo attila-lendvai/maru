@@ -33,7 +33,7 @@ Backends:
    the target, which is the integer zero to keep our sanity with
    comparisons in the lower realm.
 
- - `<long>` literals, compiled to word-sized untagged integers in the
+ - `<long>` literals, compiled to cell-sized untagged integers in the
    lower
 
  - `<string>` literals are compiled into full `<string>` objects
@@ -92,7 +92,7 @@ some of them untagged -- would lead to crashes.
 
 The price we pay is +1 (partial) GC header for each literal object
 emitted this way (i.e. only the ones that have a non-tagged-immediate
-representation). Currently this means +2 words: `flags` and `type`;
+representation). Currently this means +2 cells: `flags` and `type`;
 the rest of the GC header slots (`next` and `chunk-size`) are not
 emitted/needed.
 
@@ -190,7 +190,7 @@ bootstrap; the `elf-emission-type=` build key overrides it):
 
 The ET_DYN complexity (cross-segment references, relocation info)
 stems from ASLR: if the segments are not loaded at fixed addresses,
-every absolute word needs a relocation. E.g. the `code` slot of a
+every absolute cell needs a relocation. E.g. the `code` slot of a
 `<target-function>` points from `data` into `text`.
 
 
@@ -215,7 +215,7 @@ The type of the reference decides what happens:
    self-patchable; always recorded, placeholder emitted.
  - raw `<long>`: carries no referential intent; nothing recorded.
 
-Only the absolute data words (`abs64`) need dynamic fixup in the
+Only the absolute data cells (`abs64`) need dynamic fixup in the
 standalone image (`R_*_RELATIVE`); in the c-obj they become `R_*_64`
 against section symbols.
 
@@ -236,9 +236,9 @@ Maru is dinamically typed, and currently there's no static
 typechecking in its compilation. This will hopefully change.
 
 Unsurprisingly, types are represented in the target by their *type
-id*'s, i.e. by word-sized integers. The `<undefined>` type doesn't
+id*'s, i.e. by cell-sized integers. The `<undefined>` type doesn't
 necessarily need to be assigned the zero type id, but its single valid
-value is the zero word in the target, and `()`, aka `false` in the
+value is the zero cell in the target, and `()`, aka `false` in the
 evaluator.
 
 TODO: Much needs to be worked out regarding the level-shifting of

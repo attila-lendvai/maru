@@ -105,6 +105,12 @@ byte-identical to eval2) implicitly; no separate step needed.
   the code -- shared across call sites, part of a subsystem's surface -- is not prefixed
   (e.g. `emit-elf-header`), even if it is called from only one place.
 - Record/type names in angle brackets: `<segment>`, `<label>`
+- Terminology: a *cell* is one raw machine cell of the target
+  architecture (the unit of memory addressing and of cell indexing); an
+  *oop* is a tagged target value (a pointer to a heap object, or a
+  tagged immediate). Do not use "word" for either -- it is ambiguous
+  here. Pre-existing identifiers that say word (`words-to-bytes`,
+  `bytes-to-words`, `define-boxed-word`) stay as they are.
 - 2-space indentation, closing parens on same line (stacked: `))`)
 - Avoid magic numbers and strings: give recurring or meaningful values a
   descriptive named constant (or enum), so no bare literal carries intent.
