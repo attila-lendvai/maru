@@ -212,6 +212,18 @@
     ?x)
   )
 
+;;; The compiled (cell) value model. Zeroed cells are the nil value:
+;;; there is no tagged "number zero" in compiled code, a literal 0 and
+;;; () are the same cell, and falsity is "the cell is 0".
+;;; NOTE the interpreter's literal 0 is a tagged <long>, so NIL? says
+;;; false there. That divergence is the compiler/interpreter gap; these
+;;; tests pin the compiled side of it so a change cannot go unnoticed.
+(define-test compile/nil/1 (if (nil? ()) 1 0)				1)
+(define-test compile/nil/2 (if (nil? 0) 1 0)				1)
+(define-test compile/nil/3 (if 0 1 0)					0)
+(define-test compile/nil/4 (if (= 0 ()) 1 0)				1)
+(define-test compile/nil/5 (if (= 0 (- 1 1)) 1 0)			1)
+
 (define-test compile/load-store/1
     (let ((x 42))
       (set globaltmp x)
@@ -236,6 +248,7 @@
 (define-constant +genesis/oop-vector-type-id+	(<type>-slave-id <oop-vector>))
 (define-constant +genesis/symbol-type-id+	(<type>-slave-id <symbol>))
 (define-constant +genesis/expr-type-id+		(<type>-slave-id <expr>))
+(define-constant +genesis/variable-type-id+	(<type>-slave-id <variable>))
 
 ;; The header size in bytes, canary slot included.
 (define-constant +genesis/header-bytes+
@@ -267,7 +280,8 @@
                        (= type +genesis/array-type-id+)
                        (= type +genesis/oop-vector-type-id+)
                        (= type +genesis/symbol-type-id+)
-                       (= type +genesis/expr-type-id+)))
+                       (= type +genesis/expr-type-id+)
+                       (= type +genesis/variable-type-id+)))
               (let ()
                 (incr count)
                 (set chunk next))
