@@ -154,7 +154,7 @@
 (define-function %i32-sign-extend (x)
   ;; On a 64-bit image the payload of an <i32> is zero extended, so a
   ;; signed operation has to bring bit 31 up to the cell's sign bit.
-  (if-at-expand (= 64 lower/cell-size/bits)
+  (if-at-expand (= 64 target/cell-size/bits)
       (arithmetic-shift-right (arithmetic-shift-left x 32) 32)
     x))
 
