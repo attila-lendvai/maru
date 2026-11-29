@@ -108,10 +108,10 @@
 
   (if-at-expand (feature genesis)
       (begin
-        ;; the *globals* env is the first heap object, shipped in the heap
-        ;; image segment of the binary, allocated during bootstrap by the
-        ;; genesis code.
-        (set *globals* (gc/payload-of (address-of-location 'heap-image-start)))
+        ;; the *globals* env is shipped in the heap image segment of the
+        ;; binary: the genesis allocates it during bootstrap and the
+        ;; emitter places its label on it.
+        (set *globals* (address-of-location 'genesis/*globals*))
         (assert (is <env> *globals*))
 
         (debug (platform/diag-print "*globals* set from genesis\n"))
@@ -131,7 +131,7 @@
         (initialize-symbol-cache)
         (debug (platform/diag-print "initialized symbol cache\n"))
 
-        (set var/*maru* (defined? *globals* (string->symbol "*maru*")))
+        (set var/*maru* (defined? (string->symbol "*maru*") *globals*))
         (populate-env-with-maru-primitives *maru*)
 
         (debug (platform/diag-print "*maru* populated\n"))

@@ -701,6 +701,15 @@
                                   (pointer label 0)))
            (rest		chunks)
            (flags/opaque (eval-in-genesis '<header>-flags/opaque)))
+
+      ;; the genesis knows *globals* only by offset. there's no
+      ;; assembler label abstraction there, so we define the asm label
+      ;; here. the ultimate goal is that the runtime can
+      ;; address/reach/bind it from the genesis heap by this name.
+      (let ((name 'genesis/*globals*))
+        (genesis/register-label (genesis/cell->host (eval-in-genesis name))
+                                (label name)))
+
       (list-do entry genesis/labels
         (set (array-at labels (index (car entry))) (cdr entry)))
       (list-do entry genesis/code-pointers
@@ -841,7 +850,18 @@
             ;; referenced while compiling them
             (label 'heap-image-end)
             (label 'static-space-start)
-            (label 'static-space-end))
+            (label 'static-space-end)
+
+            ;; if we don't ensure that the genesis/*globals* exists as
+            ;; a (future) label before the first use site is compiled
+            ;; then it'll be emitted as an unresolved reference for the
+            ;; runtime linker to resolve when the binary starts.
+            ;;
+            ;; TODO probably there should be an API for registering
+            ;; such references in a non-backend-specific way, and move
+            ;; this into genesis.l
+            (label 'genesis/*globals*)
+            )
         (let ()
           (.i8/times 0 512) ; KLUDGE delme
           (label! 'heap-image-end)

@@ -791,18 +791,18 @@
     (genesis/write-long (+ (genesis/limit) genesis/cell-bytes) size)))
 
 ;; The genesis starts as a real heap: gc/initialize stamps the initial
-;; chunk, and the root vector is the first allocation in it, so the
-;; runtime can adopt it from the image. Everything compiled afterwards
-;; allocates from it.
+;; chunk and grows the root vector that the runtime adopts as
+;; GC/ROOTS. Everything compiled afterwards allocates from it.
 (eval-in-genesis '(gc/initialize false))
 
+;; The default *globals*, i.e. the maru-user env, is allocated here and
+;; shipped in the image. Its offset is recorded so that the emitter can
+;; put the GENESIS/*GLOBALS* label on it: that is how the runtime finds
+;; it. No GC root of its own is needed, every static-space chunk is a
+;; root.
 (eval-in-genesis
- ;; The very first object allocated in the genesis heap will be the
- ;; default *globals*, i.e. the maru-user env. It will also serve as
- ;; the one and only GC root.
- `(let* ((env/maru-user		(environment () 0 0)) ; must be the first allocation
-         (env/*maru*		(environment () 0 0)))
-    (set (<env>-parent env/maru-user) env/*maru*)
+ `(let* ((env/*maru*	(environment () 0 0))
+         (env/maru-user	(environment env/*maru* 0 0)))
 
     (when-at-expand (feature debug-info)
       (set (<env>-name env/maru-user)	"maru-user")
@@ -815,8 +815,8 @@
            (symbol/*globals*	(intern "*globals*"))
            (symbol/*symbols*	(intern ,"*symbols*"))
            (define-in-maru	(lambda (name value)
-                                  (environment-define env/*maru* name value)))
-           )
+                                  (environment-define env/*maru* name value))))
       (define-in-maru symbol/*maru*		env/*maru*)
-      (define-in-maru symbol/*symbols*		value/*symbols*)
-      )))
+      (define-in-maru symbol/*symbols*	value/*symbols*)
+
+      (define genesis/*globals* env/maru-user))))
