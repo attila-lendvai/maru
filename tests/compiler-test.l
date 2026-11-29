@@ -447,6 +447,30 @@
       (- (+ (/ (* (* x 2) 10) 20) 50) 10))
   42)
 
+;; the compiled dialect is the oracle for the interpreted one: < is
+;; signed, / truncates toward zero, and >> fills with the sign bit
+(define-test compile/lt/negative
+    (< -1 0)
+  1)
+
+(when-at-expand (= 64 target/cell-size/bits)
+  (define-test compile/lt/sign-bit
+      (< (arithmetic-shift 1 63) 0)
+    1))
+
+(when-at-expand (= 32 target/cell-size/bits)
+  (define-test compile/lt/sign-bit
+      (< (arithmetic-shift 1 31) 0)
+    1))
+
+(define-test compile/div/negative/1
+    (/ -7 2)
+  -3)
+
+(define-test compile/div/negative/2
+    (/ 7 -2)
+  -3)
+
 ;;;
 ;;; AND
 ;;;

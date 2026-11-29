@@ -118,7 +118,9 @@
 ;;; 64-bit words. The helpers below are compiled into the image; their
 ;;; bodies are lower-realm code, hence the raw operators.
 
-;; unsigned comparison in the lower realm, where < is signed
+;; unsigned comparison of two raw cells, where < is signed. used for the
+;; carry and borrow of a multi-cell add/sub, and as the low-half tiebreak
+;; of a signed multi-cell compare.
 (define-function %unsigned-< (a b)
   (let ((sign-bit (arithmetic-shift 1 (- target/cell-size/bits 1))))
     (< (bitwise-xor a sign-bit) (bitwise-xor b sign-bit))))
@@ -149,10 +151,18 @@
       (box <i64> (unbox <long> x))
     (%make-i64 (unbox <long> x) 0)))
 
+(define-function %i32-sign-extend (x)
+  ;; On a 64-bit image the payload of an <i32> is zero extended, so a
+  ;; signed operation has to bring bit 31 up to the cell's sign bit.
+  (if-at-expand (= 64 lower/cell-size/bits)
+      (arithmetic-shift-right (arithmetic-shift-left x 32) 32)
+    x))
+
 (define-function %i32->i64 (x)
   (if-at-expand (single-cell-boxed-type? <i64>)
-      (box <i64> (unbox <i32> x))
-    (%make-i64 (unbox <i32> x) 0)))
+      (box <i64> (%i32-sign-extend (unbox <i32> x)))
+    (let ((lo (unbox <i32> x)))
+      (%make-i64 lo (if (< lo 0) -1 0)))))
 
 (define-function %numeric? (x)
   (or (is <long> x) (is <i32> x) (is <i64> x)))
@@ -194,10 +204,9 @@
   (%make-i32 (bitwise-and (* (unbox <i32> a) (unbox <i32> b))
                           (%i32-mask))))
 
-;; NOTE signed division: exact only while the operands fit in a signed
-;; word; the interpreter's uses are small counts.
 (define-function %i32-div (a b)
-  (%make-i32 (/ (unbox <i32> a) (unbox <i32> b))))
+  (%make-i32 (/ (%i32-sign-extend (unbox <i32> a))
+                (%i32-sign-extend (unbox <i32> b)))))
 
 (define-function %i32-and (a b)
   (%make-i32 (bitwise-and (unbox <i32> a) (unbox <i32> b))))
@@ -215,8 +224,9 @@
 (define-function %i32-= (a b)
   (= (unbox <i32> a) (unbox <i32> b)))
 
-(define-function %i32-unsigned-< (a b)
-  (%unsigned-< (unbox <i32> a) (unbox <i32> b)))
+(define-function %i32-< (a b)
+  (< (%i32-sign-extend (unbox <i32> a))
+     (%i32-sign-extend (unbox <i32> b))))
 
 ;;; <i64> (one or two cells)
 
@@ -248,8 +258,9 @@
       ;; NOTE exact only while the product fits in the low cell.
       (%make-i64 (* alo blo) 0))))
 
-;; NOTE signed division: exact only while the operands fit in a signed
-;; word; the interpreter's uses are small counts.
+;; A two-cell dividend needs a 64/32 division kernel, so the 32-bit
+;; image supports only operands whose high half is zero: a non-negative
+;; value below 2^32. The interpreter's uses are small counts.
 (define-function %i64-div (a b)
   (if-at-expand (single-cell-boxed-type? <i64>)
       (box <i64> (/ (unbox <i64> a) (unbox <i64> b)))
@@ -289,19 +300,23 @@
     (and (= (%i64-lo a) (%i64-lo b))
          (= (%i64-hi a) (%i64-hi b)))))
 
-(define-function %i64-unsigned-< (a b)
+(define-function %i64-< (a b)
   (if-at-expand (single-cell-boxed-type? <i64>)
-      (%unsigned-< (unbox <i64> a) (unbox <i64> b))
+      (< (unbox <i64> a) (unbox <i64> b))
     (let ((ahi (%i64-hi a))
           (bhi (%i64-hi b)))
       (if (= ahi bhi)
+          ;; the high halves hold the sign, so an equal pair leaves the
+          ;; low halves to compare as magnitudes
           (%unsigned-< (%i64-lo a) (%i64-lo b))
-        (%unsigned-< ahi bhi)))))
+        (< ahi bhi)))))
 
 ;;; shifts
 ;;;
 ;;; %shl32 and %logical-shr32 operate on a raw 32-bit payload (not on a
-;;; boxed <i32>); they splice the halves of a two-cell <i64>.
+;;; boxed <i32>); they splice the halves of a two-cell <i64>. The boxed
+;;; operations are arithmetic, like ASR: the sign is filled, and the
+;;; count is clamped at the width of the type.
 
 (define-function %shl32 (x n)
   (if (<= 32 n)
@@ -315,9 +330,16 @@
                  (- (arithmetic-shift 1 (- 32 n)) 1))))
 
 (define-function %i32-arithmetic-shift (x n)
-  (%make-i32 (if (< n 0)
-                 (%logical-shr32 (unbox <i32> x) (- n))
-               (%shl32 (unbox <i32> x) n))))
+  (let* ((raw	(unbox <i32> x))
+         (signed	(%i32-sign-extend raw)))
+    (if (< n 0)
+        (let ((m (- n)))
+          (if (<= 32 m)
+              (%make-i32 (if (< signed 0) -1 0))
+            (%make-i32 (arithmetic-shift-right signed m))))
+      (if (<= 32 n)
+          (%make-i32 0)
+        (%make-i32 (arithmetic-shift-left raw n))))))
 
 (define-function %i64-arithmetic-shift (x n)
   (if-at-expand (single-cell-boxed-type? <i64>)
@@ -325,9 +347,8 @@
         (if (< n 0)
             (let ((m (- n)))
               (if (<= 64 m)
-                  (box <i64> 0)
-                (box <i64> (bitwise-and (arithmetic-shift-right raw m)
-                                        (- (arithmetic-shift 1 (- 64 m)) 1)))))
+                  (box <i64> (if (< raw 0) -1 0))
+                (box <i64> (arithmetic-shift-right raw m))))
           (if (<= 64 n)
               (box <i64> 0)
             (box <i64> (arithmetic-shift-left raw n)))))
@@ -336,11 +357,17 @@
       (if (< n 0)
           (let ((m (- n)))
             (cond
-              ((<= 64 m) (%make-i64 0 0))
-              ((<= 32 m) (%make-i64 (%logical-shr32 hi (- m 32)) 0))
+              ((<= 64 m)
+               (let ((fill (arithmetic-shift-right hi 31)))
+                 (%make-i64 fill fill)))
+              ((<= 32 m)
+               ;; the sign bits of the high half move into the low half,
+               ;; and fill the high half
+               (%make-i64 (arithmetic-shift-right hi (- m 32))
+                          (arithmetic-shift-right hi 31)))
               (else (%make-i64 (bitwise-or (%logical-shr32 lo m)
                                            (%shl32 hi (- 32 m)))
-                               (%logical-shr32 hi m)))))
+                               (arithmetic-shift-right hi m)))))
         (cond
           ((<= 64 n) (%make-i64 0 0))
           ((<= 32 n) (%make-i64 0 (%shl32 lo (- n 32))))
@@ -384,10 +411,10 @@
 
 (define-function %lt (a b)
   (cond
-    ((is <i64> a) (%i64-unsigned-< a (%to-i64 b)))
-    ((is <i64> b) (%i64-unsigned-< (%to-i64 a) b))
-    ((is <i32> a) (%i32-unsigned-< a (%to-i32 b)))
-    ((is <i32> b) (%i32-unsigned-< (%to-i32 a) b))
+    ((is <i64> a) (%i64-< a (%to-i64 b)))
+    ((is <i64> b) (%i64-< (%to-i64 a) b))
+    ((is <i32> a) (%i32-< a (%to-i32 b)))
+    ((is <i32> b) (%i32-< (%to-i32 a) b))
     (else (< (unbox <long> a) (unbox <long> b)))))
 
 (define-function %eq (a b)

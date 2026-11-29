@@ -81,12 +81,22 @@
  - *<iN>*: an N-bit integer in a boxed payload: a fixed-width bit pattern.
    The name says only how many bits the payload holds and how they are
    stored, not how they are interpreted; the operation decides. The
-   dialect's `<`, `/` and arithmetic right shift are the signed ones (as
-   their machine instructions are), while addition, the bitwise operations
-   and equality are sign-agnostic. The unsigned variants have names of
-   their own (e.g. `%i64-unsigned-<`). `<i64>` is one cell on a 64-bit
+   dialect's `<`, `/` and right shift are the signed ones (as their
+   machine instructions are), while addition, the bitwise operations and
+   equality are sign-agnostic. An operation that needs the unsigned
+   reading says so in its name (e.g. `gc/unsigned-<` for addresses, and
+   `%unsigned-<` for the carry and borrow of a multi-cell add). Widening
+   an `<i32>` to an `<i64>` sign-extends. `<i64>` is one cell on a 64-bit
    image and two on a 32-bit one, so a 32-bit host can carry a full 64-bit
    value.
+
+ - *arithmetic-shift*: the dialect's shift: a signed count, positive
+   shifts left, negative shifts right and fills with the sign bit. The
+   count is clamped at the cell width, so a shift of at least the width
+   yields `0`, and a negative shift of at least the width yields the sign
+   fill; the machine instructions mask the count instead, which differs
+   between widths. There is no `logical-shift`: the only place that needs
+   one splices the halves of a two-cell `<i64>` (`%logical-shr32`).
 
  - *iN-at*: reads an N-bit integer at a byte offset of a cell address
    (`i8-at`, `i32-at`, `i64-at`); the name says the width only.
