@@ -85,7 +85,7 @@
               (type-of payload))))
     obj))
 
-;; A two-cell boxed word, used by the interpreter for <u64> on a 32-bit
+;; A two-cell boxed word, used by the interpreter for <i64> on a 32-bit
 ;; image. The payload is raw; the low half goes into cell 0.
 (define-function %allocate-two-cell-word (type-id lo hi)
   (let ((obj (gc/allocate type-id (words-to-bytes 2) true)))
@@ -159,9 +159,9 @@
 (define-form get/tail		(obj)		(if (< *safety* 2)		`(cell-at ,obj ,(record/slot-index <pair> 'tail))	`(<pair>-tail ,obj)))
 (define-form put/tail		(obj val)	(if (< *safety* 2)	    `(set-cell-at ,obj ,(record/slot-index <pair> 'tail) ,val)	`(set (<pair>-tail ,obj) ,val)))
 
-;; KLUDGE u32 mask written as 0xffffffff on a 32-bit host reads that
+;; KLUDGE the 32-bit mask written as 0xffffffff on a 32-bit host reads that
 ;; literal as -1. this way it's identical on every host.
-(define-function %u32-mask ()
+(define-function %i32-mask ()
   (- (bitwise-shift 1 32) 1))
 
 ;; TODO these could work, but let's do this after the type cleanup.
@@ -169,26 +169,26 @@
 ;; conversions. when this land, then the DEFINE-VM-FUNCTION
 ;; counterparts should just call these.
 
-;; (define-function <u64>-lo (value)
-;;   (if-at-expand (single-cell-boxed-type? <u64>)
-;;       (box <u32> (bitwise-and (unbox <u64> value) (%u32-mask)))
-;;     (box <u32> (cell-at value 0))))
+;; (define-function <i64>-lo (value)
+;;   (if-at-expand (single-cell-boxed-type? <i64>)
+;;       (box <i32> (bitwise-and (unbox <i64> value) (%i32-mask)))
+;;     (box <i32> (cell-at value 0))))
 
-;; (define-function <u64>-hi (value)
-;;   (if-at-expand (single-cell-boxed-type? <u64>)
-;;       (box <u32> (bitwise-and (arithmethic-shift-right (unbox <u64> value) 32)
-;;                               (%u32-mask)))
-;;     (box <u32> (cell-at value 1))))
+;; (define-function <i64>-hi (value)
+;;   (if-at-expand (single-cell-boxed-type? <i64>)
+;;       (box <i32> (bitwise-and (arithmethic-shift-right (unbox <i64> value) 32)
+;;                               (%i32-mask)))
+;;     (box <i32> (cell-at value 1))))
 
 ;; (define-function unbox-integer (value)
 ;;   (typecase value
 ;;     (<long>	(unbox <long> value))
-;;     (<u32>	(unbox <u32> value))
-;;     (<u64>	(if-at-expand (single-cell-boxed-type? <u64>)
-;;                     (unbox <u64> value)
-;;                   (let ((hi (<u64>-hi value))
-;;                         (lo (<u64>-lo value)))
+;;     (<i32>	(unbox <i32> value))
+;;     (<i64>	(if-at-expand (single-cell-boxed-type? <i64>)
+;;                     (unbox <i64> value)
+;;                   (let ((hi (<i64>-hi value))
+;;                         (lo (<i64>-lo value)))
 ;;                     (unless (and (zero? hi)
 ;;                                  (< lo 0x7fffffff))
-;;                       (error "unbox-integer: a too large <u64> cannot be represented in this 32 bit host"))
+;;                       (error "unbox-integer: a too large <i64> cannot be represented in this 32 bit host"))
 ;;                     lo)))))

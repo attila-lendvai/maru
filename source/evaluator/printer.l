@@ -27,9 +27,9 @@
       (cond
         ((= type <nil>)		($put-all stream "()"))
         ((= type <long>)		($put-all stream (long->string (unbox <long> obj))))
-        ((= type <u32>)			($put-all stream "0x"(long->string* (unbox <u32> obj) 16)))
+        ((= type <i32>)			($put-all stream "0x"(long->string* (unbox <i32> obj) 16)))
         (when-at-expand (= 64 target/cell-size/bits)
-          ((= type <u64>)		($put-all stream "0x"(long->string* (unbox <u64> obj) 16))))
+          ((= type <i64>)		($put-all stream "0x"(long->string* (unbox <i64> obj) 16))))
         ((= type <symbol>)		($put-all stream (<symbol>-name obj)))
 
         ((= type <string>)

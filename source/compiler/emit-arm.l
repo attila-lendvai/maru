@@ -239,7 +239,7 @@
 ;; in haskell the signed ones are called integer, and the unsigned one are called word.
 ;; for now these are all unsigned, i.e. not sign extended.
 ;; args: ptr (implicit X0), byteoffset
-(define-instruction LOAD-U8	(false 0 true)
+(define-instruction LOAD-I8	(false 0 true)
   ((STACK-CELL)			(LDUR X16 FP (<STACK-CELL>-offset $1))
                                 (ADDr X16 X0 X16)
                                 (LDRB W0 X16 0))
@@ -256,7 +256,7 @@
                                      (LDRB W0 X16 0))))))
 
 ;; args: ptr (implicit X0), byteoffset, value
-(define-instruction STORE-U8	(false 0 true)
+(define-instruction STORE-I8	(false 0 true)
   ((STACK-CELL STACK-CELL)	(when-at-expand (feature strict-semantics-for-compiled-set)
                                   (EORr X17 X17 X17))
                                 (LDUR X16 FP (<STACK-CELL>-offset $2))
@@ -297,7 +297,7 @@
                                     (STRB W16 X17 0)))))
 
 ;; args: ptr (implicit X0), byteoffset
-(define-instruction LOAD-U32	(false 0 true)
+(define-instruction LOAD-I32	(false 0 true)
   ((STACK-CELL)			(LDUR X16 FP (<STACK-CELL>-offset $1))
                                 (ADDr X16 X0 X16)
                                 (LDR W0 X16 0))
@@ -314,7 +314,7 @@
                                      (LDR W0 X16 0))))))
 
 ;; args: ptr (implicit X0), byteoffset, value
-(define-instruction STORE-U32	(false 0 true)
+(define-instruction STORE-I32	(false 0 true)
   ((STACK-CELL STACK-CELL)	(LDUR X16 FP (<STACK-CELL>-offset $1))
                                 (LDUR X17 FP (<STACK-CELL>-offset $2))
                                 (ADDr X16 X0 X16)
@@ -341,7 +341,7 @@
                                   (MOVr X0 X17))))
 
 ;; args: ptr (implicit X0), byteoffset
-(define-instruction LOAD-U64	(false 0 true)
+(define-instruction LOAD-I64	(false 0 true)
   ((STACK-CELL)			(LDUR X16 FP (<STACK-CELL>-offset $1))
                                 (ADDr X16 X0 X16)
                                 (LDR X0 X16 0))
@@ -358,7 +358,7 @@
                                      (LDR X0 X16 0))))))
 
 ;; args: ptr (implicit X0), byteoffset, value
-(define-instruction STORE-U64	(false 0 true)
+(define-instruction STORE-I64	(false 0 true)
   ((STACK-CELL STACK-CELL)	(LDUR X16 FP (<STACK-CELL>-offset $1))
                                 (LDUR X17 FP (<STACK-CELL>-offset $2))
                                 (ADDr X16 X0 X16)

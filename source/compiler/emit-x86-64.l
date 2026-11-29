@@ -235,7 +235,7 @@
 ;; in haskell the signed ones are called integer, and the unsigned one are called word.
 ;; for now these are all unsigned, i.e. not sign extended.
 ;; args: ptr, byteoffset
-(define-instruction LOAD-U8	(true 0 true)
+(define-instruction LOAD-I8	(true 0 true)
   ((R64 STACK-CELL)		(MOVQmr (<STACK-CELL>-offset $2) RBP 0 1 RCX)
                                 (LEAQmr 0 (<REGISTER>-name $1) RCX 1 RCX)
                                 (XORQrr RAX RAX)
@@ -248,7 +248,7 @@
                                 (MOVBmr 0 RCX 0 1 AL)))
 
 ;; args: ptr, byteoffset, value
-(define-instruction STORE-U8	(true 0 true)
+(define-instruction STORE-I8	(true 0 true)
   ((R64 STACK-CELL STACK-CELL)	(when-at-expand (feature strict-semantics-for-compiled-set)
                                   (XORQrr	RBX RBX))
                                 (MOVBmr	(<STACK-CELL>-offset $3) RBP 0 1 BL)
@@ -277,7 +277,7 @@
                                   (MOVBim	(<LITERAL>-value $3) (<LITERAL>-value $2) (<REGISTER>-name $1) 0 1))))
 
 ;; args: ptr, byteoffset
-(define-instruction LOAD-U32	(true 0 true)
+(define-instruction LOAD-I32	(true 0 true)
   ((R64 STACK-CELL)		(MOVQmr (<STACK-CELL>-offset $2) RBP 0 1 RCX)
                                 (LEAQmr 0 (<REGISTER>-name $1) RCX 1 RCX)
                                 (MOVLmr 0 RCX 0 1 EAX))
@@ -288,7 +288,7 @@
                                     (MOVLmr 0 RCX 0 1 EAX)))))
 
 ;; args: ptr, byteoffset, value
-(define-instruction STORE-U32	(true 0 true)
+(define-instruction STORE-I32	(true 0 true)
   ((R64 STACK-CELL STACK-CELL)	(MOVQmr	(<STACK-CELL>-offset $2) RBP 0 1 RCX)
                                 (MOVQmr	(<STACK-CELL>-offset $3) RBP 0 1 RDX)
                                 (MOVLrm	EDX 0 (<REGISTER>-name $1) RCX 1)
@@ -310,14 +310,14 @@
 
 ;; TODO? these two are the same as the -OOP versions, except the MOV's scale
 ;; args: ptr, byteoffset
-(define-instruction LOAD-U64	(true 0 true)
+(define-instruction LOAD-I64	(true 0 true)
   ((R64 STACK-CELL)		(MOVQmr	(<STACK-CELL>-offset $2) RBP 0 1 RCX)
 				(MOVQmr 0 (<REGISTER>-name $1) RCX 1 RAX))
   ((R64 LI64)			(LEAQmr	(<LITERAL>-value $2) (<REGISTER>-name $1) 0 1 RAX)
 				(MOVQmr 0 RAX 0 1 RAX)))
 
 ;; args: ptr, byteoffset, value
-(define-instruction STORE-U64	(true 0 true)
+(define-instruction STORE-I64	(true 0 true)
   ((R64 STACK-CELL STACK-CELL)	(MOVQmr	(<STACK-CELL>-offset $2) RBP 0 1 RCX)
 				(MOVQmr	(<STACK-CELL>-offset $3) RBP 0 1 RBX)
 				(MOVQrm	RBX 0 (<REGISTER>-name $1) RCX 1)))

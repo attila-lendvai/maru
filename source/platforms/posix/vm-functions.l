@@ -8,8 +8,8 @@
 (define-vm-function posix/pipe* ()
   (let ((fds (allocate-bytes (* 2 libc/sizeof-int))))
     (posix/pipe fds)
-    (cons (box <long> (u32-at fds 0))
-          (box <long> (u32-at fds libc/sizeof-int)))))
+    (cons (box <long> (i32-at fds 0))
+          (box <long> (i32-at fds libc/sizeof-int)))))
 
 ;; struct timespec is {long tv_sec; long tv_nsec} on all our targets,
 ;; i.e. two cells. MS are enough: a 31-bit boxed <long> would overflow
@@ -19,8 +19,8 @@
     (posix/clock_gettime posix/CLOCK_MONOTONIC ts)
     (box <long>
          (if-at-expand (= 64 target/cell-size/bits)
-             (+ (* (u64-at ts 0) 1000) (/ (u64-at ts 8) 1000000))
-           (+ (* (u32-at ts 0) 1000) (/ (u32-at ts 4) 1000000))))))
+             (+ (* (i64-at ts 0) 1000) (/ (i64-at ts 8) 1000000))
+           (+ (* (i32-at ts 0) 1000) (/ (i32-at ts 4) 1000000))))))
 
 (define-function posix/read-byte (fd)
   (let ((byte 0)

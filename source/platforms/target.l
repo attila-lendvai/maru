@@ -82,7 +82,7 @@
 
 ;; install stubs for the +special-forms+, and also for some primitive functions,
 ;; so that any accidental use of them will result in an early and useful error message.
-(list-do name '(return address-of address-of-location u8-at set-u8-at u32-at set-u32-at u64-at set-u64-at
+(list-do name '(return address-of address-of-location i8-at set-i8-at i32-at set-i32-at i64-at set-i64-at
                 ;; the raw cell accessor of the memory layouts: a compiler
                 ;; special operator, never callable from interpreted code.
                 cell-at set-cell-at

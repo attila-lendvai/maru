@@ -80,13 +80,13 @@
          obj))))
 
 (define-vector-accessors <array>	array-		<oop-vector>	cell-at		copy-oops	platform/move-oops	target/cell-size/bytes)
-(define-vector-accessors <string>	string-		<data>		u8-at		copy-bytes	platform/move-bytes	1)
+(define-vector-accessors <string>	string-		<data>		i8-at		copy-bytes	platform/move-bytes	1)
 
 (when-at-expand (feature memory-block)
   ;; FIXME: if these two when-at-expand's are merged, then a set form
   ;; transform (expand/encode/etc) happens differently and it fails to
   ;; load.
-  (define-vector-accessors <memory-block>	memory-block/	<data>	u8-at		copy-bytes	platform/move-bytes	1))
+  (define-vector-accessors <memory-block>	memory-block/	<data>	i8-at		copy-bytes	platform/move-bytes	1))
 
 (when-at-expand (feature memory-block)
 
@@ -105,45 +105,45 @@
   (box <long> (memory-block/length array)))
 
 ;; memory-block accessors are byte indexed
-;; TODO memory-block/at should be called u8-at, but the macrology above doesn't allow
-(define-vm-function (u8-at ()) ((array <memory-block>) (byteindex <long>))
+;; TODO memory-block/at should be called i8-at, but the macrology above doesn't allow
+(define-vm-function (i8-at ()) ((array <memory-block>) (byteindex <long>))
   (box <long> (memory-block/at array byteindex)))
 
-(define-vm-function (set-u8-at ()) ((array <memory-block>) (byteindex <long>) (value <long>))
+(define-vm-function (set-i8-at ()) ((array <memory-block>) (byteindex <long>) (value <long>))
   ;; TODO? add error reporting for out of range values
   (set (memory-block/at array byteindex) value)
   (box <long> value))
 
-(define-vm-function (u32-at ()) ((array <memory-block>) (byteindex <long>))
-  (box <u32> (u32-at (<memory-block>-elements array) byteindex)))
+(define-vm-function (i32-at ()) ((array <memory-block>) (byteindex <long>))
+  (box <i32> (i32-at (<memory-block>-elements array) byteindex)))
 
-(define-vm-function (set-u32-at ()) ((array <memory-block>) (byteindex <long>) value)
+(define-vm-function (set-i32-at ()) ((array <memory-block>) (byteindex <long>) value)
   (memory-block/ensure-size array (+ byteindex 4))
   (typecase value
     (<long>
      ;; TODO? add error reporting for out of range values
-     (set (u32-at (<memory-block>-elements array) byteindex) (unbox <long> value)))
-    (<u32>
-     (set (u32-at (<memory-block>-elements array) byteindex) (unbox <u32> value)))
+     (set (i32-at (<memory-block>-elements array) byteindex) (unbox <long> value)))
+    (<i32>
+     (set (i32-at (<memory-block>-elements array) byteindex) (unbox <i32> value)))
     (else
-     (error "set-u32-at: don't know how to handle value: "value)))
+     (error "set-i32-at: don't know how to handle value: "value)))
   value)
 
 (when-at-expand (= 64 target/cell-size/bits)
 
-(define-vm-function (u64-at ()) ((array <memory-block>) (byteindex <long>))
-  (box <u64> (u64-at (<memory-block>-elements array) byteindex)))
+(define-vm-function (i64-at ()) ((array <memory-block>) (byteindex <long>))
+  (box <i64> (i64-at (<memory-block>-elements array) byteindex)))
 
-(define-vm-function (set-u64-at ()) ((array <memory-block>) (byteindex <long>) value)
+(define-vm-function (set-i64-at ()) ((array <memory-block>) (byteindex <long>) value)
   (memory-block/ensure-size array (+ byteindex 8))
   (typecase value
     (<long>
      ;; TODO? add error reporting for out of range values
-     (set (u64-at (<memory-block>-elements array) byteindex) (unbox <long> value)))
-    (<u64>
-     (set (u64-at (<memory-block>-elements array) byteindex) (unbox <u64> value)))
+     (set (i64-at (<memory-block>-elements array) byteindex) (unbox <long> value)))
+    (<i64>
+     (set (i64-at (<memory-block>-elements array) byteindex) (unbox <i64> value)))
     (else
-     (error "set-u64-at: don't know how to handle value: "value)))
+     (error "set-i64-at: don't know how to handle value: "value)))
   value)
 
 ) ; (= 64 target/cell-size/bits)
@@ -180,17 +180,17 @@
          (diff	0)
          (i	0))
     (while (and (< i limit)
-                (= 0 (set diff (- (u8-at buf-a i)
-                                  (u8-at buf-b i)))))
+                (= 0 (set diff (- (i8-at buf-a i)
+                                  (i8-at buf-b i)))))
       (incr i))
     (cond
       ((or (not (= 0 diff))
            (= len-a len-b))
        diff)
       ((< len-a len-b)
-       (- 0 (u8-at buf-b len-a)))
+       (- 0 (i8-at buf-b len-a)))
       (else ;; (> len-a len-b)
-       (- (u8-at buf-a len-b) 0)))))
+       (- (i8-at buf-a len-b) 0)))))
 
 ;; we need this because in the target `=` is compiled to a dumb
 ;; non-dispatching integer comparison. if we want to share the

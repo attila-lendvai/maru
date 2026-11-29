@@ -213,7 +213,7 @@
 
 ;; TODO what about sign extension? maybe we will need a separate set of LOAD and STORE for signed and unsigned?
 ;; for now these are all unsigned, i.e. not sign extended.
-(define-instruction LOAD-U8	(true 0 true)
+(define-instruction LOAD-I8	(true 0 true)
   ((R32 STACK-CELL)		(MOVLmr (<STACK-CELL>-offset $2) RBP 0 1 ECX)
                                 (LEALmr 0 (<REGISTER>-name $1) ECX 1 ECX)
                                 (XORLrr EAX EAX)
@@ -225,7 +225,7 @@
                                 (XORLrr EAX EAX)
                                 (MOVBmr 0 RCX 0 1 AL)))
 
-(define-instruction STORE-U8	(true 0 true)
+(define-instruction STORE-I8	(true 0 true)
   ((R32 STACK-CELL STACK-CELL)	(when-at-expand (feature strict-semantics-for-compiled-set)
                                   (XORLrr	EBX EBX))
                                 (MOVBmr	(<STACK-CELL>-offset $3) RBP 0 1 BL)
@@ -255,14 +255,14 @@
 
 ;; TODO? these two are the same as the -OOP versions, except the MOV's scale
 ;; args: ptr, byteoffset
-(define-instruction LOAD-U32	(true 0 true)
+(define-instruction LOAD-I32	(true 0 true)
   ((R32 STACK-CELL)		(MOVLmr (<STACK-CELL>-offset $2) RBP 0 1 ECX)
                                 (MOVLmr 0 (reg64 (<REGISTER>-name $1)) RCX 1 EAX))
   ((R32 LI64)			(LEALmr (<LITERAL>-value $2) (<REGISTER>-name $1) 0 0 EAX)
                                 (MOVLmr 0 RAX 0 0 EAX)))
 
 ;; args: ptr, byteoffset, value
-(define-instruction STORE-U32	(true 0 true)
+(define-instruction STORE-I32	(true 0 true)
   ((R32 STACK-CELL STACK-CELL)	(MOVLmr (<STACK-CELL>-offset $2) RBP 0 1 ECX)
                                 (MOVLmr (<STACK-CELL>-offset $3) RBP 0 1 EDX)
                                 (MOVLrm EDX 0 (reg64 (<REGISTER>-name $1)) RCX 1)

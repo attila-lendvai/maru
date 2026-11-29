@@ -423,13 +423,19 @@
 ;; where a tagged <long> has only 31 bits of magnitude. The 32-bit
 ;; range checks below can then neither be expressed as literals nor
 ;; ever fail, so they are compiled out on such images.
+;;
+;; NOTE the u/i in emit-uN and emit-iN names the operation's range
+;; contract, not a type: emit-uN writes the low N bits of a value that
+;; fits either interpretation, emit-iN first asserts the signed range of
+;; N bits and then writes the same bits. The .uN aliases write their
+;; arguments as raw N-bit fields (e.g. ELF header fields).
 
 (define-function emit-u8 (value)
   (typecase value
     (<long>
      (assert (<= -0x80 value 0xff) "emit-u8: out of range: "value)
      (let ((segment (current-segment)))
-       (set (u8-at (<segment>-buffer segment)
+       (set (i8-at (<segment>-buffer segment)
                    (<segment>-paddress segment))
             (bitwise-and value 0xff))
        (incr (<segment>-laddress segment) 1)
@@ -473,16 +479,16 @@
        (assert (<= -0x80000000 value 0xffffffff) "emit-u32: out of range: "value))
      (if (not evolving?)
          (let ((segment (current-segment)))
-           (set (u32-at (<segment>-buffer segment)
+           (set (i32-at (<segment>-buffer segment)
                         (<segment>-paddress segment))
                 value)
            (incr (<segment>-laddress segment) 4)
            (incr (<segment>-paddress segment) 4))
        (emit-u16 (bitwise-and 0xffff value))
        (emit-u16 (bitwise-and 0xffff (bitwise-shift value -16)))))
-    (<u32>
+    (<i32>
      (let ((segment (current-segment)))
-       (set (u32-at (<segment>-buffer segment)
+       (set (i32-at (<segment>-buffer segment)
                     (<segment>-paddress segment))
             value)
        (incr (<segment>-paddress segment) 4)
@@ -510,22 +516,22 @@
 (define-function emit-u64 (value)
   (typecase value
     (<long>
-     (if-at-expand (or evolving? (not (defined? 'u64-at)))
+     (if-at-expand (or evolving? (not (defined? 'i64-at)))
          (begin
            (emit-u32 (bitwise-and 0xffffffff value))
            (emit-u32 (bitwise-and 0xffffffff (bitwise-shift value -32))))
        (let ((segment (current-segment)))
-         (set (u64-at (<segment>-buffer segment)
+         (set (i64-at (<segment>-buffer segment)
                       (<segment>-paddress segment))
               value)
          (incr (<segment>-paddress segment) 8)
          (incr (<segment>-laddress segment) 8))))
-    ;; A boxed <u64> is unboxable only when the host image itself is
+    ;; A boxed <i64> is unboxable only when the host image itself is
     ;; 64-bit; on a 32-bit host it is a two-cell carrier.
     (when-at-expand (= 64 lower/cell-size/bits)
-      (<u64>
+      (<i64>
        (let ((segment (current-segment)))
-         (set (u64-at (<segment>-buffer segment)
+         (set (i64-at (<segment>-buffer segment)
                       (<segment>-paddress segment))
               value)
          (incr (<segment>-paddress segment) 8)
@@ -554,7 +560,7 @@
          (buffer	(<segment>-buffer segment))
          (position	(<segment>-paddress segment)))
     (times-do times
-      (set (u8-at buffer position) value)
+      (set (i8-at buffer position) value)
       (incr position))
     (incr (<segment>-laddress segment) times)
     (incr (<segment>-paddress segment) times)))

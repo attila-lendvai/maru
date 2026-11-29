@@ -19,20 +19,20 @@
 ;; compatible (maru.9 lacks the true/false recognition). (evolving)
 (define feature/profiler/build false)
 
-(define-boxed-word <u64>)
-(define-boxed-word <u32>)
+(define-boxed-word <i64>)
+(define-boxed-word <i32>)
 
-(define u8-at memory-block/at)
-(define set-u8-at set-memory-block/at)
+(define i8-at memory-block/at)
+(define set-i8-at set-memory-block/at)
 
-(define-function u32-at (obj idx)
-  (error "dummy u32-at called"))
+(define-function i32-at (obj idx)
+  (error "dummy i32-at called"))
 
-(define-function set-u32-at (obj idx value)
-  (error "dummy set-u32-at called"))
+(define-function set-i32-at (obj idx value)
+  (error "dummy set-i32-at called"))
 
-(define-function u64-at (obj idx)
-  (error "dummy u64-at called"))
+(define-function i64-at (obj idx)
+  (error "dummy i64-at called"))
 
-(define-function set-u64-at (obj idx value)
-  (error "dummy set-u64-at called"))
+(define-function set-i64-at (obj idx value)
+  (error "dummy set-i64-at called"))

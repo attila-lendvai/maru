@@ -78,6 +78,19 @@
 
  - *long*: a signed integer of the size of a *cell* in the target.
 
+ - *<iN>*: an N-bit integer in a boxed payload: a fixed-width bit pattern.
+   The name says only how many bits the payload holds and how they are
+   stored, not how they are interpreted; the operation decides. The
+   dialect's `<`, `/` and arithmetic right shift are the signed ones (as
+   their machine instructions are), while addition, the bitwise operations
+   and equality are sign-agnostic. The unsigned variants have names of
+   their own (e.g. `%i64-unsigned-<`). `<i64>` is one cell on a 64-bit
+   image and two on a 32-bit one, so a 32-bit host can carry a full 64-bit
+   value.
+
+ - *iN-at*: reads an N-bit integer at a byte offset of a cell address
+   (`i8-at`, `i32-at`, `i64-at`); the name says the width only.
+
  - *record*: a heap object type declared with `define-record`: allocated,
    headered, GC-visible, its slots hold oops and are typechecked.
 

@@ -632,14 +632,14 @@
 (define-arithmetic-instruction ASR "ashr")
 
 ;; args: ptr, byteoffset
-(define-instruction LOAD-U8	(true 5 true)
+(define-instruction LOAD-I8	(true 5 true)
   ((LOCAL LOCAL)		(println "	"$reg1" = bitcast %oop "$1" to [0 x i8]*")
 				(println "	"$reg2" = ptrtoint %oop "$2" to %word")
 				(println "	"$reg3" = getelementptr [0 x i8], [0 x i8]* "$reg1", %word 0, %word "$reg2)
 				(println "	"$reg4" = load i8, i8* "$reg3)
 				(println "	"$reg5" = inttoptr i8 "$reg4" to %oop")))
 ;; args: ptr, byteoffset
-(define-instruction LOAD-U32	(true 6 true)
+(define-instruction LOAD-I32	(true 6 true)
   ((LOCAL LOCAL)		(println "	"$reg1" = bitcast %oop "$1" to [0 x i8]*")
 				(println "	"$reg2" = ptrtoint %oop "$2" to %word")
 				(println "	"$reg3" = getelementptr [0 x i8], [0 x i8]* "$reg1", %word 0, %word "$reg2)
@@ -647,9 +647,9 @@
 				(println "	"$reg5" = load i32, i32* "$reg4", align 1")
 				(println "	"$reg6" = inttoptr i32 "$reg5" to %oop")))
 
-;; TODO same as LOAD-U32 except the i64
+;; TODO same as LOAD-I32 except the i64
 ;; args: ptr, byteoffset
-(define-instruction LOAD-U64	(true 6 true)
+(define-instruction LOAD-I64	(true 6 true)
   ((LOCAL LOCAL)		(println "	"$reg1" = bitcast %oop "$1" to [0 x i8]*")
 				(println "	"$reg2" = ptrtoint %oop "$2" to %word")
 				(println "	"$reg3" = getelementptr [0 x i8], [0 x i8]* "$reg1", %word 0, %word "$reg2)
@@ -668,7 +668,7 @@
 				(println "	"$reg4" = load %oop, %oop* "$reg2)))
 
 ;; args: ptr, byteoffset, value
-(define-instruction STORE-U8	(true 6 true)
+(define-instruction STORE-I8	(true 6 true)
   ((LOCAL LOCAL LOCAL)		(println "	"$reg1" = bitcast %oop "$1" to [0 x i8]*")
 				(println "	"$reg2" = ptrtoint %oop "$2" to %word")
 				(println "	"$reg3" = getelementptr [0 x i8], [0 x i8]* "$reg1", %word 0, %word "$reg2)
@@ -678,7 +678,7 @@
 				(println "	"$reg6" = inttoptr %word "$reg5" to %oop")))
 
 ;; args: ptr, byteoffset, value
-(define-instruction STORE-U32	(true 6 true)
+(define-instruction STORE-I32	(true 6 true)
   ((LOCAL LOCAL LOCAL)		(println "	"$reg1" = bitcast %oop "$1" to [0 x i8]*")
 				(println "	"$reg2" = ptrtoint %oop "$2" to %word")
 				(println "	"$reg3" = getelementptr [0 x i8], [0 x i8]* "$reg1", %word 0, %word "$reg2)
@@ -687,9 +687,9 @@
 				(println "	store i32 "$reg5", i32* "$reg4", align 1")
 				(println "	"$reg6" = inttoptr i32 "$reg5" to %oop")))
 
-;; TODO same as STORE-U32 except the i64
+;; TODO same as STORE-I32 except the i64
 ;; args: ptr, byteoffset, value
-(define-instruction STORE-U64	(true 6 true)
+(define-instruction STORE-I64	(true 6 true)
   ((LOCAL LOCAL LOCAL)		(println "	"$reg1" = bitcast %oop "$1" to [0 x i8]*")
 				(println "	"$reg2" = ptrtoint %oop "$2" to %word")
 				(println "	"$reg3" = getelementptr [0 x i8], [0 x i8]* "$reg1", %word 0, %word "$reg2)
@@ -1188,19 +1188,19 @@
               (bitwise-and  ,AND) (bitwise-or   ,OR ) (bitwise-xor ,XOR)
               (<  ,LT ) (<=  ,LE ) (= ,EQ ) (>= ,GE) (> ,GT) ; (!= ,NE)
               (arithmethic-shift-left ,ASL) (arithmethic-shift-right  ,ASR)
-              (char-at		,LOAD-U8)
-              (u8-at		,LOAD-U8)
-              (u32-at		,LOAD-U32)
+              (char-at		,LOAD-I8)
+              (i8-at		,LOAD-I8)
+              (i32-at		,LOAD-I32)
               ,@(when-at-expand (= 64 (target-value target/cell-size/bits))
-                  `((u64-at ,LOAD-U64)))
+                  `((i64-at ,LOAD-I64)))
               (cell-at		,LOAD-CELL)
              )
              ;; ternary
-             ((set-char-at	,STORE-U8)
-              (set-u8-at	,STORE-U8)
-              (set-u32-at	,STORE-U32)
+             ((set-char-at	,STORE-I8)
+              (set-i8-at	,STORE-I8)
+              (set-i32-at	,STORE-I32)
               ,@(when-at-expand (= 64 (target-value target/cell-size/bits))
-                  `((set-u64-at ,STORE-U64)))
+                  `((set-i64-at ,STORE-I64)))
               (set-cell-at	,STORE-CELL)
              ))))
       (list->array

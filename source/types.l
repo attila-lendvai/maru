@@ -385,7 +385,7 @@
 
   ;; The fixed number of cells in the payload, or () for a variable
   ;; body whose size is chosen at allocation time. A multi-cell payload
-  ;; (e.g. <u64> on a 32-bit image) is copied in from an <array>.
+  ;; (e.g. <i64> on a 32-bit image) is copied in from an <array>.
   (payload-cell-count))
 
 (define-function new-<boxed-type> (name payload-cell-count)
@@ -540,23 +540,27 @@
    (when-at-expand (feature track-expr-names)	name)
    (when-at-expand (feature profiler)		profiler-counter)))
 
-(define-boxed-word <u32>)
-;; A 64-bit word is one cell on a 64-bit image and two on a 32-bit one,
-;; so that a 32-bit host can carry the target's words. Target code only
-;; sees this on 64-bit targets.
+;; <i32>/<i64> are fixed-width bit patterns: the name says only how many
+;; bits the payload holds, not how the bits are interpreted. The operation
+;; decides the interpretation; the dialect's <, / and arithmetic right
+;; shift are the signed ones (as their machine instructions are), and the
+;; unsigned variants have names of their own. <i64> is one cell on a
+;; 64-bit image and two on a 32-bit one, so that a 32-bit host can carry
+;; a full 64-bit value; target code only sees it on 64-bit targets.
+(define-boxed-word <i32>)
 (if-at-expand bootstrapping?
-    (define-boxed-word <u64> (if (= 64 target/cell-size/bits) 1 2))
-  (define-boxed-word <u64> (if (= 64 lower/cell-size/bits) 1 2)))
+    (define-boxed-word <i64> (if (= 64 target/cell-size/bits) 1 2))
+  (define-boxed-word <i64> (if (= 64 lower/cell-size/bits) 1 2)))
 
 ;; a word/cell/pointer in the lower realm, boxed, so that it can be
 ;; stored in the maru heap. sized like the running image's natural word.
 (if-at-expand bootstrapping?
     (if-at-expand (= 64 target/cell-size/bits)
-        (define <lower-cell> <u64>)
-      (define <lower-cell> <u32>))
+        (define <lower-cell> <i64>)
+      (define <lower-cell> <i32>))
   (if-at-expand (= 64 lower/cell-size/bits)
-      (define <lower-cell> <u64>)
-    (define <lower-cell> <u32>)))
+      (define <lower-cell> <i64>)
+    (define <lower-cell> <i32>)))
 
 ;; New types go at the end: the host binary's type ids must keep
 ;; matching the types that this source redefines while it evolves.

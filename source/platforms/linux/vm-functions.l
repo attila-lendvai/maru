@@ -46,8 +46,8 @@
 (define-vm-function posix/pipe* ()
   (let ((fds (allocate-bytes (* 2 linux/sizeof-int))))
     (posix/pipe fds)
-    (cons (box <long> (u32-at fds 0))
-          (box <long> (u32-at fds linux/sizeof-int)))))
+    (cons (box <long> (i32-at fds 0))
+          (box <long> (i32-at fds linux/sizeof-int)))))
 
 (define-vm-function working-directory ()
   (gc/let* ((buffer (allocate-bytes linux/PATH_MAX)))

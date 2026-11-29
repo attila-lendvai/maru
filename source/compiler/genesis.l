@@ -42,7 +42,7 @@
                         ;; grow the block's logical size to its
                         ;; capacity, so that reads of unwritten bytes
                         ;; return zero instead of nil
-                        (set (u8-at blk (- genesis/capacity 1)) 0)
+                        (set (i8-at blk (- genesis/capacity 1)) 0)
                         blk))
 
 
@@ -73,14 +73,14 @@
 (define-record <genesis-oop> () (offset type))
 
 ;; Addresses, indices and counts are small enough to fit the low half
-;; of a two-cell <u64>.
+;; of a two-cell <i64>.
 (define-function genesis/cell->host (cell)
   (typecase cell
     (<genesis-oop>	(<genesis-oop>-offset cell))
     (<long>		cell)
     (<lower-cell>	(lower-cell->long cell))
-    (<u32>		(lower-cell->long (u32->u64 cell)))
-    (<u64>		(lower-cell->long (<u64>-lo cell)))
+    (<i32>		(lower-cell->long (i32->i64 cell)))
+    (<i64>		(lower-cell->long (<i64>-lo cell)))
     (else
      (error "genesis/cell->host: unexpected value " cell))))
 
@@ -92,31 +92,31 @@
   (unless (and (<= 0 offset) (<= (+ offset size) genesis/capacity))
     (error "genesis: access out of range: offset " offset ", size " size)))
 
-(define-function genesis/load-u8 (offset)
+(define-function genesis/load-i8 (offset)
   (%genesis/assert-range offset 1)
-  (u8-at genesis/block offset))
+  (i8-at genesis/block offset))
 
-(define-function genesis/store-u8 (offset value)
+(define-function genesis/store-i8 (offset value)
   (%genesis/assert-range offset 1)
-  (set (u8-at genesis/block offset)
+  (set (i8-at genesis/block offset)
        (bitwise-and value 0xff))
   value)
 
-(define-function genesis/load-u32 (offset)
+(define-function genesis/load-i32 (offset)
   (%genesis/assert-range offset 4)
-  (bitwise-or (u8-at genesis/block offset)
-              (bitwise-shift (u8-at genesis/block (+ offset 1)) 8)
-              (bitwise-shift (u8-at genesis/block (+ offset 2)) 16)
-              (bitwise-shift (u8-at genesis/block (+ offset 3)) 24)))
+  (bitwise-or (i8-at genesis/block offset)
+              (bitwise-shift (i8-at genesis/block (+ offset 1)) 8)
+              (bitwise-shift (i8-at genesis/block (+ offset 2)) 16)
+              (bitwise-shift (i8-at genesis/block (+ offset 3)) 24)))
 
 ;; The lower byte accessors operate on an object's payload address. The
-;; target's u8-at is a primitive; the genesis equivalent must read and
+;; target's i8-at is a primitive; the genesis equivalent must read and
 ;; write the genesis block.
-(define-function genesis/u8-at (data byteindex)
-  (genesis/load-u8 (+ (genesis/cell->host data) byteindex)))
+(define-function genesis/i8-at (data byteindex)
+  (genesis/load-i8 (+ (genesis/cell->host data) byteindex)))
 
-(define-function genesis/set-u8-at (data byteindex value)
-  (genesis/store-u8 (+ (genesis/cell->host data) byteindex) value)
+(define-function genesis/set-i8-at (data byteindex value)
+  (genesis/store-i8 (+ (genesis/cell->host data) byteindex) value)
   value)
 
 ;;;
@@ -149,8 +149,8 @@
          (elements	(genesis/cell->host (eval-in-genesis `(<string>-elements ,obj)))))
     ;; copy the contents
     (for (i 0 len)
-      (genesis/store-u8 (+ elements i) (string-at str i)))
-    (genesis/store-u8 (+ elements len) 0) ; zero terminated: an optimization for C interop
+      (genesis/store-i8 (+ elements i) (string-at str i)))
+    (genesis/store-i8 (+ elements len) 0) ; zero terminated: an optimization for C interop
     (eval-in-genesis `(set (<string>-size ,obj) (box <long> ,len)))
 
     (let ((oop (genesis/wrap-oop obj genesis/string-type)))
@@ -164,34 +164,34 @@
 ;;;
 
 ;; A target cell read as a raw word. On a 64-bit host with a 64-bit
-;; target it is one <u64>; a 32-bit host carries it in two cells.
+;; target it is one <i64>; a 32-bit host carries it in two cells.
 (define-function genesis/read-cell (offset)
   (if genesis/target-64-bit?
       (if-at-expand (= 64 lower/cell-size/bits)
-          (u64-at genesis/block offset)
-        (make-u64 (genesis/load-u32 offset)
-                  (genesis/load-u32 (+ offset 4))))
-    (u32-at genesis/block offset)))
+          (i64-at genesis/block offset)
+        (make-i64 (genesis/load-i32 offset)
+                  (genesis/load-i32 (+ offset 4))))
+    (i32-at genesis/block offset)))
 
 (define-function genesis/write-cell (offset cell)
   (if genesis/target-64-bit?
       (if-at-expand (= 64 lower/cell-size/bits)
-          (set-u64-at genesis/block offset cell)
+          (set-i64-at genesis/block offset cell)
         (let ()
-          (set-u32-at genesis/block offset (<u64>-lo cell))
-          (set-u32-at genesis/block (+ offset 4) (<u64>-hi cell))))
-    (set-u32-at genesis/block offset cell)))
+          (set-i32-at genesis/block offset (<i64>-lo cell))
+          (set-i32-at genesis/block (+ offset 4) (<i64>-hi cell))))
+    (set-i32-at genesis/block offset cell)))
 
 ;; A plain <long> is written as its raw bits, zero extended to the
 ;; target's cell width.
 (define-function genesis/write-long (offset value)
   (if genesis/target-64-bit?
       (if-at-expand (= 64 lower/cell-size/bits)
-          (set-u64-at genesis/block offset value)
+          (set-i64-at genesis/block offset value)
         (let ()
-          (set-u32-at genesis/block offset (bitwise-and value 0xffffffff))
-          (set-u32-at genesis/block (+ offset 4) (bitwise-shift value -32))))
-    (set-u32-at genesis/block offset (bitwise-and value 0xffffffff))))
+          (set-i32-at genesis/block offset (bitwise-and value 0xffffffff))
+          (set-i32-at genesis/block (+ offset 4) (bitwise-shift value -32))))
+    (set-i32-at genesis/block offset (bitwise-and value 0xffffffff))))
 
 (define-function genesis/acquire (size)
   (let* ((size	(bitwise-and (+ size (- genesis/cell-bytes 1))
@@ -209,12 +209,12 @@
 ;;;
 
 ;; The target's cell type, carried by this host image. A 32-bit host
-;; carries a 64-bit target's words in a two-cell <u64>; a 64-bit host
-;; in one cell. This is the host's <u64>/<u32> object, not the slave's:
-;; the slave's <u64> describes the target's layout and a 32-bit host
+;; carries a 64-bit target's words in a two-cell <i64>; a 64-bit host
+;; in one cell. This is the host's <i64>/<i32> object, not the slave's:
+;; the slave's <i64> describes the target's layout and a 32-bit host
 ;; cannot read it.
 (define <target-cell>
-  (if (= 64 (eval-in-slave 'target/cell-size/bits)) <u64> <u32>))
+  (if (= 64 (eval-in-slave 'target/cell-size/bits)) <i64> <i32>))
 
 (assert (is <boxed-type> <target-cell>))
 (when-at-expand (not evolving?)
@@ -287,14 +287,14 @@
         (dst (genesis/cell->host to))
         (i 0))
     (while (< i count)
-      (genesis/store-u8 (+ dst i) (genesis/load-u8 (+ src i)))
+      (genesis/store-i8 (+ dst i) (genesis/load-i8 (+ src i)))
       (incr i))))
 
 (define-function genesis/cell-at (offset cell-index)
   (let* ((address	(+ offset (* cell-index genesis/cell-bytes)))
-         (lo		(genesis/load-u32 address)))
+         (lo		(genesis/load-i32 address)))
     (if genesis/target-64-bit?
-        (let ((hi (genesis/load-u32 (+ address 4))))
+        (let ((hi (genesis/load-i32 (+ address 4))))
           (if-at-expand (= 64 lower/cell-size/bits)
               (+ lo (bitwise-shift hi 32))
             (if (= 0 hi)
@@ -336,11 +336,11 @@
       (load			,primitive/load)
       (require			,primitive/load)
       ,@(unless genesis/target-64-bit?
-          ;; EXPAND rewrites (set (u64-at ...)) to a call to SET-U64-AT
+          ;; EXPAND rewrites (set (i64-at ...)) to a call to SET-U64-AT
           ;; only when the setter is defined, so a 32-bit host needs
           ;; this stub.
-          `((u64-at		(lambda _ (error "genesis: u64-at called")))
-            (set-u64-at		(lambda _ (error "genesis: set-u64-at called")))))
+          `((i64-at		(lambda _ (error "genesis: i64-at called")))
+            (set-i64-at		(lambda _ (error "genesis: set-i64-at called")))))
       )
 
   (let ((name (first entry))
@@ -515,8 +515,8 @@
 ;; Install the lower byte primitives before arrays.l: its generated
 ;; accessors must capture these bindings, and the empty-implementation
 ;; forms in arrays.l must not replace them.
-(define-in-genesis 'u8-at genesis/u8-at)
-(define-in-genesis 'set-u8-at genesis/set-u8-at)
+(define-in-genesis 'i8-at genesis/i8-at)
+(define-in-genesis 'set-i8-at genesis/set-i8-at)
 
 (genesis/load-target-file "source/evaluator/constructors.l")
 (genesis/load-target-file "source/evaluator/arrays.l")
