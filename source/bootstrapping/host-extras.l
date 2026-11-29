@@ -22,6 +22,10 @@
 (define-boxed-word <i64>)
 (define-boxed-word <i32>)
 
+;; The previous stage knows the shift operator under its old name; the
+;; assembler and the ELF writers are loaded into the host env.
+(define arithmetic-shift bitwise-shift)
+
 (define i8-at memory-block/at)
 (define set-i8-at set-memory-block/at)
 

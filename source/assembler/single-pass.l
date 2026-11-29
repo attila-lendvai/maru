@@ -458,7 +458,7 @@
     (<long>
      (assert (<= -0x8000 value 0xffff) "emit-u16: out of range: "value)
      (emit-u8 (bitwise-and 0xff value))
-     (emit-u8 (bitwise-and 0xff (bitwise-shift value -8))))
+     (emit-u8 (bitwise-and 0xff (arithmetic-shift value -8))))
     (<label>	(emit-label value emit-u16 2))
     (<symbol>	(emit-u16 (%ensure-label value)))
     (else	(error "emit-u16: called with unexpected value: "value", type: "(type-of value)))))
@@ -485,7 +485,7 @@
            (incr (<segment>-laddress segment) 4)
            (incr (<segment>-paddress segment) 4))
        (emit-u16 (bitwise-and 0xffff value))
-       (emit-u16 (bitwise-and 0xffff (bitwise-shift value -16)))))
+       (emit-u16 (bitwise-and 0xffff (arithmetic-shift value -16)))))
     (<i32>
      (let ((segment (current-segment)))
        (set (i32-at (<segment>-buffer segment)
@@ -519,7 +519,7 @@
      (if-at-expand (or evolving? (not (defined? 'i64-at)))
          (begin
            (emit-u32 (bitwise-and 0xffffffff value))
-           (emit-u32 (bitwise-and 0xffffffff (bitwise-shift value -32))))
+           (emit-u32 (bitwise-and 0xffffffff (arithmetic-shift value -32))))
        (let ((segment (current-segment)))
          (set (i64-at (<segment>-buffer segment)
                       (<segment>-paddress segment))

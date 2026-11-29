@@ -48,7 +48,7 @@
 
 ;; helpers for width encoding in register values
 (define-function rindex (r) (bitwise-and r 31))
-(define-function sf-bit (r) (bitwise-shift r -5))
+(define-function sf-bit (r) (arithmetic-shift r -5))
 (define-function reg-size (r) (if (= (sf-bit r) 1) 3 2))
 
 (define-function sf-check regs
@@ -71,7 +71,7 @@
 
 (define-function assert-valid-reg regs
   (while regs
-    (assert (zero? (bitwise-shift (car regs) -6))
+    (assert (zero? (arithmetic-shift (car regs) -6))
             (car regs) " must be a valid register (X0-X31 or W0-W31)")
     (set regs (rest regs))))
 
@@ -123,11 +123,11 @@
 ;;;
 
 (define-function %emit-move-wide (opc hw imm16 rd)
-  (emit-u32 (bitwise-or (bitwise-shift (sf-bit rd) 31)
-                        (bitwise-shift opc 29)
+  (emit-u32 (bitwise-or (arithmetic-shift (sf-bit rd) 31)
+                        (arithmetic-shift opc 29)
                         0x12800000
-                        (bitwise-shift hw 21)
-                        (bitwise-shift imm16 5)
+                        (arithmetic-shift hw 21)
+                        (arithmetic-shift imm16 5)
                         (rindex rd))))
 
 (define-instruction MOVZ (rd imm16 hw)
@@ -144,9 +144,9 @@
 (define-function MOVi (rd val)
   (safety 1 (assert-valid-reg rd))
   (let ((chunk0 (bitwise-and val 65535))
-        (chunk1 (bitwise-and (bitwise-shift val -16) 65535))
-        (chunk2 (bitwise-and (bitwise-shift val -32) 65535))
-        (chunk3 (bitwise-and (bitwise-shift val -48) 65535)))
+        (chunk1 (bitwise-and (arithmetic-shift val -16) 65535))
+        (chunk2 (bitwise-and (arithmetic-shift val -32) 65535))
+        (chunk3 (bitwise-and (arithmetic-shift val -48) 65535)))
     (if (not (= 0 chunk0))
         (begin
           (MOVZ rd chunk0 0)
@@ -178,13 +178,13 @@
     (assert (and (is <long> imm12)
                  (<= 0 imm12 0xfff))
             "%emit-add-sub-imm: imm12 out of range (0-4095): " imm12))
-  (emit-u32 (bitwise-or (bitwise-shift (sf-check rd rs) 31)
-                        (bitwise-shift is-sub 30)
-                        (bitwise-shift set-flags 29)
+  (emit-u32 (bitwise-or (arithmetic-shift (sf-check rd rs) 31)
+                        (arithmetic-shift is-sub 30)
+                        (arithmetic-shift set-flags 29)
                         0x11000000
-                        (bitwise-shift sh 22)
-                        (bitwise-shift imm12 10)
-                        (bitwise-shift (rindex rs) 5)
+                        (arithmetic-shift sh 22)
+                        (arithmetic-shift imm12 10)
+                        (arithmetic-shift (rindex rs) 5)
                         (rindex rd))))
 
 (define-function %emit-add-sub-imm/label (name is-sub set-flags sh imm12 rs rd)
@@ -212,7 +212,7 @@
 ;;; Compare immediate alias: CMP Xn/Wn, #imm = SUBS XZR, Xn/Wn, #imm
 ;;;
 (define-instruction CMPi (rs imm12)
-  (SUBSi (bitwise-or WZR (bitwise-shift (sf-bit rs) 5)) rs imm12))
+  (SUBSi (bitwise-or WZR (arithmetic-shift (sf-bit rs) 5)) rs imm12))
 
 ;;;
 ;;; ADD/SUB shifted register
@@ -223,13 +223,13 @@
 
 (define-function %emit-add-sub-reg (is-sub set-flags shift rs2 rs1 rd)
   (safety 1 (assert-valid-reg rd rs1 rs2))
-  (emit-u32 (bitwise-or (bitwise-shift (sf-check rd rs1 rs2) 31)
-                        (bitwise-shift is-sub 30)
-                        (bitwise-shift set-flags 29)
+  (emit-u32 (bitwise-or (arithmetic-shift (sf-check rd rs1 rs2) 31)
+                        (arithmetic-shift is-sub 30)
+                        (arithmetic-shift set-flags 29)
                         0x0B000000
-                        (bitwise-shift shift 22)
-                        (bitwise-shift (rindex rs2) 16)
-                        (bitwise-shift (rindex rs1) 5)
+                        (arithmetic-shift shift 22)
+                        (arithmetic-shift (rindex rs2) 16)
+                        (arithmetic-shift (rindex rs1) 5)
                         (rindex rd))))
 
 (define-instruction ADDr (rd rs1 rs2)
@@ -249,7 +249,7 @@
 ;;; Negate alias: NEG Xd/Wd, Xm/Wm = SUB Xd/Wd, XZR, Xm/Wm
 ;;;
 (define-instruction CMPr (rs1 rs2)
-  (SUBSr (bitwise-or WZR (bitwise-shift (sf-bit rs1) 5)) rs1 rs2))
+  (SUBSr (bitwise-or WZR (arithmetic-shift (sf-bit rs1) 5)) rs1 rs2))
 
 (define-instruction NEG (rd rs)
   (SUBr rd XZR rs))
@@ -262,13 +262,13 @@
 
 (define-function %emit-logical-reg (opc shift rs2 rs1 rd)
   (safety 1 (assert-valid-reg rd rs1 rs2))
-  (let ((base (bitwise-or (bitwise-shift (sf-check rd rs1 rs2) 31)
-                          (bitwise-shift opc 29)
+  (let ((base (bitwise-or (arithmetic-shift (sf-check rd rs1 rs2) 31)
+                          (arithmetic-shift opc 29)
                           0x0A000000)))
     (emit-u32 (bitwise-or base
-                          (bitwise-shift shift 22)
-                          (bitwise-shift (rindex rs2) 16)
-                          (bitwise-shift (rindex rs1) 5)
+                          (arithmetic-shift shift 22)
+                          (arithmetic-shift (rindex rs2) 16)
+                          (arithmetic-shift (rindex rs1) 5)
                           (rindex rd)))))
 
 (define-instruction ANDr (rd rs1 rs2)
@@ -290,13 +290,13 @@
 
 (define-function %emit-orn (shift rs2 rs1 rd)
   (safety 1 (assert-valid-reg rd rs1 rs2))
-  (emit-u32 (bitwise-or (bitwise-shift (sf-check rd rs1 rs2) 31)
-                        (bitwise-shift 1 29)      ; opc=01
+  (emit-u32 (bitwise-or (arithmetic-shift (sf-check rd rs1 rs2) 31)
+                        (arithmetic-shift 1 29)      ; opc=01
                         0x0A000000
-                        (bitwise-shift shift 22)
+                        (arithmetic-shift shift 22)
                         0x00200000                 ; N=1 (bit 21)
-                        (bitwise-shift (rindex rs2) 16)
-                        (bitwise-shift (rindex rs1) 5)
+                        (arithmetic-shift (rindex rs2) 16)
+                        (arithmetic-shift (rindex rs1) 5)
                         (rindex rd))))
 
 (define-instruction ORNr (rd rs1 rs2)
@@ -324,12 +324,12 @@
     (assert-X-reg Rn)
     (assert-valid-reg Rt)
     (assert (<= 0 imm12 0xfff) "imm12 out of range: " imm12))
-  (let ((base (bitwise-or (bitwise-shift size 30)
+  (let ((base (bitwise-or (arithmetic-shift size 30)
                           0x39000000)))
     (emit-u32 (bitwise-or base
-                          (bitwise-shift opc 22)
-                          (bitwise-shift imm12 10)
-                          (bitwise-shift (rindex Rn) 5)
+                          (arithmetic-shift opc 22)
+                          (arithmetic-shift imm12 10)
+                          (arithmetic-shift (rindex Rn) 5)
                           (rindex Rt)))))
 
 (define-instruction LDR (rd raddr imm12)
@@ -371,12 +371,12 @@
     (assert-X-reg Rn)
     (assert-valid-reg Rt)
     (assert (<= -256 imm9 255) "imm9 out of range: " imm9))
-  (let ((base (bitwise-or (bitwise-shift size 30)
+  (let ((base (bitwise-or (arithmetic-shift size 30)
                           0x38000000)))
     (emit-u32 (bitwise-or base
-                          (bitwise-shift opc 22)
-                          (bitwise-shift (bitwise-and imm9 0x1FF) 12)
-                          (bitwise-shift (rindex Rn) 5)
+                          (arithmetic-shift opc 22)
+                          (arithmetic-shift (bitwise-and imm9 0x1FF) 12)
+                          (arithmetic-shift (rindex Rn) 5)
                           (rindex Rt)))))
 
 (define-instruction LDUR (rd raddr imm9)
@@ -414,13 +414,13 @@
   (safety 1
     (assert-X-reg Rn)
     (assert-valid-reg Rt Rt2))
-  (emit-u32 (bitwise-or (bitwise-shift (sf-check Rt2 Rn Rt) 31)
+  (emit-u32 (bitwise-or (arithmetic-shift (sf-check Rt2 Rn Rt) 31)
                         0x28000000
-                        (bitwise-shift mode 23)
-                        (bitwise-shift is-load 22)
-                        (bitwise-shift (bitwise-and imm7 0x7F) 15)
-                        (bitwise-shift (rindex Rt2) 10)
-                        (bitwise-shift (rindex Rn) 5)
+                        (arithmetic-shift mode 23)
+                        (arithmetic-shift is-load 22)
+                        (arithmetic-shift (bitwise-and imm7 0x7F) 15)
+                        (arithmetic-shift (rindex Rt2) 10)
+                        (arithmetic-shift (rindex Rn) 5)
                         (rindex Rt))))
 
 (define-instruction STP (rs1 rs2 raddr imm7)
@@ -449,8 +449,8 @@
 (define-function %emit-br (op1 raddr)
   (safety 1 (assert-X-reg raddr))
   (emit-u32 (bitwise-or 0xD6000000
-                        (bitwise-shift op1 16)
-                        (bitwise-shift (rindex raddr) 5))))
+                        (arithmetic-shift op1 16)
+                        (arithmetic-shift (rindex raddr) 5))))
 
 (define-instruction BR (raddr)
   (%emit-br 0x1F raddr))
@@ -469,7 +469,7 @@
 (define-instruction SVC (imm16)
   (safety 1 (assert (<= 0 imm16 0xffff) "SVC imm16 out of range: " imm16))
   (emit-u32 (bitwise-or 0xD4000000
-                        (bitwise-shift imm16 5)
+                        (arithmetic-shift imm16 5)
                         0x00000001)))
 
 ;;;
@@ -479,10 +479,10 @@
 
 (define-function %emit-mul (rs2 rs1 rd)
   (safety 1 (assert-valid-reg rd rs1 rs2))
-  (emit-u32 (bitwise-or (bitwise-shift (sf-check rd rs1 rs2) 31)
+  (emit-u32 (bitwise-or (arithmetic-shift (sf-check rd rs1 rs2) 31)
                         0x1B007C00
-                        (bitwise-shift (rindex rs2) 16)
-                        (bitwise-shift (rindex rs1) 5)
+                        (arithmetic-shift (rindex rs2) 16)
+                        (arithmetic-shift (rindex rs1) 5)
                         (rindex rd))))
 
 (define-instruction MUL (rd rs1 rs2)
@@ -497,11 +497,11 @@
   (safety 1 (assert-valid-reg rd rs1 rs2))
   ;; 0x1ac00000 is the 2-source data processing template with the sf
   ;; bit cleared; sf-check supplies it for 64-bit registers.
-  (emit-u32 (bitwise-or (bitwise-shift (sf-check rd rs1 rs2) 31)
+  (emit-u32 (bitwise-or (arithmetic-shift (sf-check rd rs1 rs2) 31)
                         0x1AC00000
-                        (bitwise-shift opcode2 10)
-                        (bitwise-shift (rindex rs2) 16)
-                        (bitwise-shift (rindex rs1) 5)
+                        (arithmetic-shift opcode2 10)
+                        (arithmetic-shift (rindex rs2) 16)
+                        (arithmetic-shift (rindex rs1) 5)
                         (rindex rd))))
 
 (define-instruction UDIV (rd rs1 rs2)
@@ -537,7 +537,7 @@
     (assert-X-reg rd)
     (assert (<= 0 cond 0xf) "CSET cond out of range: " cond))
   (emit-u32 (bitwise-or 0x9A9F07E0
-                        (bitwise-shift (bitwise-xor cond 1) 12)
+                        (arithmetic-shift (bitwise-xor cond 1) 12)
                         (rindex rd))))
 
 ;;;
@@ -550,7 +550,7 @@
     (assert-X-reg rd)
     (assert-W-reg rs))
   (emit-u32 (bitwise-or 0x93407C00
-                        (bitwise-shift (rindex rs) 5)
+                        (arithmetic-shift (rindex rs) 5)
                         (rindex rd))))
 
 ;;;
@@ -565,10 +565,10 @@
     (assert-X-reg rd)
     (assert (<= -0x100000 offset 0xfffff) "ADR offset out of range: " offset))
   (let ((immlo (bitwise-and offset 3))
-        (immhi (bitwise-shift offset -2)))
+        (immhi (arithmetic-shift offset -2)))
     (emit-u32 (bitwise-or 0x10000000
-                          (bitwise-shift immlo 29)
-                          (bitwise-shift (bitwise-and immhi 0x7FFFF) 5)
+                          (arithmetic-shift immlo 29)
+                          (arithmetic-shift (bitwise-and immhi 0x7FFFF) 5)
                           (rindex rd)))))
 
 (define-instruction ADR (rd designator)
@@ -594,7 +594,7 @@
     (assert (zero? (bitwise-and offset 0x3)) "B/BL offset is not a multiple of 4: " offset)
     (assert (<= -0x8000000 offset 0x7fffffc) "B/BL offset out of range: " offset))
   (emit-u32 (bitwise-or opcode
-                        (bitwise-and (bitwise-shift offset -2)
+                        (bitwise-and (arithmetic-shift offset -2)
                                      0x3FFFFFF))))
 
 (define-instruction B (designator)
@@ -634,7 +634,7 @@
     (assert (<= -0x100000 offset 0xffffc) "B.cond offset out of range: " offset))
   (emit-u32
    (bitwise-or 0x54000000
-               (bitwise-shift (bitwise-and (bitwise-shift offset -2) 0x7FFFF)
+               (arithmetic-shift (bitwise-and (arithmetic-shift offset -2) 0x7FFFF)
                               5)
                cond)))
 

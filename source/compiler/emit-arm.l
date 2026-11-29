@@ -575,7 +575,7 @@
         (list-do var params
           (let* ((offset (* i target/cell-size/bytes))
                  (spill-cell (new-stack-cell -c-)))
-            (LDR X0 FP (bitwise-shift offset -3))
+            (LDR X0 FP (arithmetic-shift offset -3))
             (STUR X0 FP (<STACK-CELL>-offset spill-cell))
             (set (<variable>-value var) spill-cell))
           (incr i)))

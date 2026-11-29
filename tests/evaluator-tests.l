@@ -5,7 +5,7 @@
 ;; *** FAILURE form: (equal (list 11 22 33 42) (closure))
 ;; x86
 ;; *** FAILURE form: (equal (list 11 22 33 42) (closure))
-;; *** FAILURE form: (< 0 (bitwise-shift 268435455 4))
+;; *** FAILURE form: (< 0 (arithmetic-shift 268435455 4))
 ;; *** FAILURE form: (= -5 (/ -1000 20 10))
 ;; *** FAILURE form: (= -5 (/ 1000 -20 10))
 
@@ -99,15 +99,15 @@
   )
 
 (define-test eval/arithmetic/shift ()
-  (test-assert (= 0xffffff	(bitwise-shift 0xffffff0 -4)))
-  (test-assert (= 1		(bitwise-shift 0xfffffff -27)))
-  (test-assert (= 0		(bitwise-shift 0xfffffff -28)))
-  (test-assert (= 0xffffff0	(bitwise-shift 0xffffff 4)))
-  (test-assert (= 0		(bitwise-shift 0xffffff0 10000)))
-  (test-assert (= 0		(bitwise-shift 0xffffff0 -10000)))
-  (test-assert (= -1		(bitwise-shift -1 -100)))
+  (test-assert (= 0xffffff	(arithmetic-shift 0xffffff0 -4)))
+  (test-assert (= 1		(arithmetic-shift 0xfffffff -27)))
+  (test-assert (= 0		(arithmetic-shift 0xfffffff -28)))
+  (test-assert (= 0xffffff0	(arithmetic-shift 0xffffff 4)))
+  (test-assert (= 0		(arithmetic-shift 0xffffff0 10000)))
+  (test-assert (= 0		(arithmetic-shift 0xffffff0 -10000)))
+  (test-assert (= -1		(arithmetic-shift -1 -100)))
   ;; on 64 bit platforms a 65 bit shift should zero the place
-  (test-assert (= 0		(bitwise-shift 0xfffffff 65)))
+  (test-assert (= 0		(arithmetic-shift 0xfffffff 65)))
   )
 
 (define-test eval/equality/string ()
@@ -543,8 +543,8 @@
   (test-assert (= (make-i32 14) (bitwise-or (make-i32 12) (make-i32 6))))
   (test-assert (= (make-i32 10) (bitwise-xor (make-i32 12) (make-i32 6))))
   (test-assert (= (make-i32 -1) (bitwise-not (make-i32 0))))
-  (test-assert (= (make-i32 12) (bitwise-shift (make-i32 3) 2)))
-  (test-assert (= (make-i32 3) (bitwise-shift (make-i32 12) -2))))
+  (test-assert (= (make-i32 12) (arithmetic-shift (make-i32 3) 2)))
+  (test-assert (= (make-i32 3) (arithmetic-shift (make-i32 12) -2))))
 
 (define-test lower/i64/arithmetic ()
   (test-assert (= (make-i64 5 0) (+ (make-i64 2 0) (make-i64 3 0))))
@@ -558,8 +558,8 @@
   (test-assert (= (make-i64 4 0) (bitwise-and (make-i64 12 0) (make-i64 6 0))))
   (test-assert (= (make-i64 14 0) (bitwise-or (make-i64 12 0) (make-i64 6 0))))
   (test-assert (= (make-i64 10 0) (bitwise-xor (make-i64 12 0) (make-i64 6 0))))
-  (test-assert (= (make-i64 0 1) (bitwise-shift (make-i64 1 0) 32)))
-  (test-assert (= (make-i64 1 0) (bitwise-shift (make-i64 0 1) -32)))
+  (test-assert (= (make-i64 0 1) (arithmetic-shift (make-i64 1 0) 32)))
+  (test-assert (= (make-i64 1 0) (arithmetic-shift (make-i64 0 1) -32)))
   (when-at-expand (= 32 lower/cell-size/bits)
     ;; carry and borrow across the cell boundary
     (test-assert (= (make-i64 0 1) (+ (make-i64 -1 0) (make-i64 1 0))))

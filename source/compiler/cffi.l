@@ -65,7 +65,7 @@
       ;; Elf64_Sym: st_name, st_info, st_other, st_shndx, st_value, st_size
       ;; st_info = (STB_GLOBAL << 4) | STT_FUNC
       (.u32 (<external-symbol>-name-offset entry))
-      (.u8 (+ (bitwise-shift elf/STB_GLOBAL 4) elf/STT_FUNC))
+      (.u8 (+ (arithmetic-shift elf/STB_GLOBAL 4) elf/STT_FUNC))
       (.u8 0)
       (.u16 elf/SHN_UNDEF)
       (.u64 0 0)

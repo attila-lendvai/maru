@@ -86,7 +86,7 @@
                 ;; the raw cell accessor of the memory layouts: a compiler
                 ;; special operator, never callable from interpreted code.
                 cell-at set-cell-at
-                arithmethic-shift-left arithmethic-shift-right
+                arithmetic-shift-left arithmetic-shift-right
                 stack-pointer-on-entry
                 C-string                ; zero terminated C string
                 ;;C-call ; calls the pointer in the first arg using the C calling convention on the rest of the args
@@ -95,23 +95,25 @@
   (environment-define *globals* name (fixed (lambda args (eval-in-slave `(error ',name" encountered in interpreted code with args "',args))))))
 
 ;; NOTE that this must be defined here if we want to provide
-;; BITWISE-SHIFT as a higher level API for left/right arithmetic shift
+;; ARITHMETIC-SHIFT as a higher level API for the left/right shift
 ;; supported by the compiler (e.g. in the compiler tests). the machine
 ;; code instructions ignore signs, and in general ignore values larger
-;; than the maximum shift that makes sense.
-(define-function %bitwise-shift (value shift)
+;; than the maximum shift that makes sense, so the count is clamped here:
+;; a shift of at least the cell width yields 0, and a negative shift of
+;; at least the width yields the sign fill.
+(define-function %arithmetic-shift (value shift)
   (cond
     ((<= target/cell-size/bits shift)
      0)
     ((<= shift (- target/cell-size/bits))
      (if (< value 0) -1 0))
     ((< 0 shift)
-     (arithmethic-shift-left value shift))
+     (arithmetic-shift-left value shift))
     ((< shift 0)
-     (arithmethic-shift-right value (- shift)))
+     (arithmetic-shift-right value (- shift)))
     (else value)))
 
-(define-form bitwise-shift (value shift)
+(define-form arithmetic-shift (value shift)
   (typecase shift
     (<long>	(cond
                   ((<= target/cell-size/bits shift)
@@ -119,11 +121,11 @@
                   ((<= shift (- target/cell-size/bits))
                    (if (< value 0) -1 0))
                   ((< 0 shift)
-                   `(arithmethic-shift-left ,value ,shift))
+                   `(arithmetic-shift-left ,value ,shift))
                   ((< shift 0)
-                   `(arithmethic-shift-right ,value ,(- shift)))
+                   `(arithmetic-shift-right ,value ,(- shift)))
                   (else value)))
-    (else	`(%bitwise-shift ,value ,shift))))
+    (else	`(%arithmetic-shift ,value ,shift))))
 
 ;; install stubs for the *special-operators*
 ;; (list-do name '()

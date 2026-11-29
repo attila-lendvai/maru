@@ -110,7 +110,7 @@
      (R15  0x8f)))
 
 (define-function register-width-in-bytes (R)
-  (bitwise-shift R -4))
+  (arithmetic-shift R -4))
 
 (define-function register/8? (R)
   (= 1 (register-width-in-bytes R)))
@@ -245,14 +245,14 @@
 
 (define-function _Mrm (mod reg rm)
   (emit-u8
-   (bitwise-or (bitwise-shift (_mod mod) 6)
-               (bitwise-shift (_reg reg) 3)
+   (bitwise-or (arithmetic-shift (_mod mod) 6)
+               (arithmetic-shift (_reg reg) 3)
                (_rm rm))))
 
 (define-function _SIB (Sc I B)
   (emit-u8
-   (bitwise-or (bitwise-shift (_scale Sc) 6)
-               (bitwise-shift (_index I) 3)
+   (bitwise-or (arithmetic-shift (_scale Sc) 6)
+               (arithmetic-shift (_index I) 3)
                (_base B))))
 
 (define-function _SCL (S)
@@ -361,7 +361,7 @@
   (let ((value (+ (if (_rXP R) 4 0)
                   (if (_rXP X) 2 0)
                   (if (_rXP B) 1 0)
-                  (bitwise-shift W 3))))
+                  (arithmetic-shift W 3))))
     (unless (= 0 value)
       (emit-u8 (+ 0x40 value)))))
 
@@ -396,12 +396,12 @@
 
 (define-function _OO (OP)
   ;; NOTE this is big endian
-  (emit-u8 (bitwise-shift OP -8))
+  (emit-u8 (arithmetic-shift OP -8))
   (emit-u8 (bitwise-and OP 0xff)))
 
 (define-function _OOr (OP R)
   ;; NOTE this is big endian
-  (emit-u8 (bitwise-shift OP -8))
+  (emit-u8 (arithmetic-shift OP -8))
   (emit-u8 (bitwise-or (bitwise-and OP 0xff) (_reg R))))
 
 (define-function _Os (OP val)

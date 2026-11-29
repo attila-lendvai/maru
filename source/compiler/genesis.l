@@ -105,9 +105,9 @@
 (define-function genesis/load-i32 (offset)
   (%genesis/assert-range offset 4)
   (bitwise-or (i8-at genesis/block offset)
-              (bitwise-shift (i8-at genesis/block (+ offset 1)) 8)
-              (bitwise-shift (i8-at genesis/block (+ offset 2)) 16)
-              (bitwise-shift (i8-at genesis/block (+ offset 3)) 24)))
+              (arithmetic-shift (i8-at genesis/block (+ offset 1)) 8)
+              (arithmetic-shift (i8-at genesis/block (+ offset 2)) 16)
+              (arithmetic-shift (i8-at genesis/block (+ offset 3)) 24)))
 
 ;; The lower byte accessors operate on an object's payload address. The
 ;; target's i8-at is a primitive; the genesis equivalent must read and
@@ -190,7 +190,7 @@
           (set-i64-at genesis/block offset value)
         (let ()
           (set-i32-at genesis/block offset (bitwise-and value 0xffffffff))
-          (set-i32-at genesis/block (+ offset 4) (bitwise-shift value -32))))
+          (set-i32-at genesis/block (+ offset 4) (arithmetic-shift value -32))))
     (set-i32-at genesis/block offset (bitwise-and value 0xffffffff))))
 
 (define-function genesis/acquire (size)
@@ -296,7 +296,7 @@
     (if genesis/target-64-bit?
         (let ((hi (genesis/load-i32 (+ address 4))))
           (if-at-expand (= 64 lower/cell-size/bits)
-              (+ lo (bitwise-shift hi 32))
+              (+ lo (arithmetic-shift hi 32))
             (if (= 0 hi)
                 lo
               (error "genesis/cell-at: cell value exceeds a 32-bit host"))))
@@ -441,7 +441,7 @@
       (else
        (genesis/host-type->slave (genesis/host-type-of obj))))))
 
-;;; Target code unboxes <long> with bitwise-shift on a tagged target
+;;; Target code unboxes <long> with arithmetic-shift on a tagged target
 ;;; word. A genesis slot read is a raw <target-cell>, whose unboxing must
 ;;; yield a plain host number. Keep the target's unbox semantics for all
 ;;; other types and only redirect the <long> case.
@@ -452,8 +452,8 @@
 
 (define-function genesis/unbox-long (value)
   (if (is <target-cell> value)
-      (bitwise-shift (genesis/cell->host value) (- genesis/long-tag-width))
-    (bitwise-shift value (- genesis/long-tag-width))))
+      (arithmetic-shift (genesis/cell->host value) (- genesis/long-tag-width))
+    (arithmetic-shift value (- genesis/long-tag-width))))
 
 (define-in-genesis 'genesis/original-unbox-expand genesis/original-unbox-expand)
 (define-in-genesis 'genesis/unbox-long genesis/unbox-long)

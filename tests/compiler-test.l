@@ -529,55 +529,55 @@
       (bitwise-not 0xffffffff)
     -0x100000000))
 
-(define-test compile/bitwise-shift-left/1
-    (bitwise-shift 0x0f 4)
+(define-test compile/arithmetic-shift-left/1
+    (arithmetic-shift 0x0f 4)
   0xf0)
 
-(define-test compile/bitwise-shift-left/2
-    (bitwise-shift 0xffffff0 1000)
+(define-test compile/arithmetic-shift-left/2
+    (arithmetic-shift 0xffffff0 1000)
   0)
 
-(define-test compile/bitwise-shift-right/1
-    (bitwise-shift 0x0f -2)
+(define-test compile/arithmetic-shift-right/1
+    (arithmetic-shift 0x0f -2)
   0x3)
 
-(define-test compile/bitwise-shift-right/2
-    (bitwise-shift -8 -1)
+(define-test compile/arithmetic-shift-right/2
+    (arithmetic-shift -8 -1)
   -4)
 
-(define-test compile/bitwise-shift-right/3
-    (bitwise-shift 0xffffff0 -1000)
+(define-test compile/arithmetic-shift-right/3
+    (arithmetic-shift 0xffffff0 -1000)
   0)
 
-(define-test compile/bitwise-shift-right/4
-    (bitwise-shift -1 -10)
+(define-test compile/arithmetic-shift-right/4
+    (arithmetic-shift -1 -10)
   -1)
 
-(define-test compile/bitwise-shift/literal/1
-    (bitwise-shift 0x0f 4)
+(define-test compile/arithmetic-shift/literal/1
+    (arithmetic-shift 0x0f 4)
   0xf0)
 
-(define-test compile/bitwise-shift/literal/2
-    (bitwise-shift 0xf0 -4)
+(define-test compile/arithmetic-shift/literal/2
+    (arithmetic-shift 0xf0 -4)
   0x0f)
 
-(define-test compile/bitwise-shift/literal/3
-    (bitwise-shift 0x42 0)
+(define-test compile/arithmetic-shift/literal/3
+    (arithmetic-shift 0x42 0)
   0x42)
 
-(define-test compile/bitwise-shift/local/1
+(define-test compile/arithmetic-shift/local/1
     (let ((shift (+ 2 2)))
-      (bitwise-shift 0x0f shift))
+      (arithmetic-shift 0x0f shift))
   0xf0)
 
-(define-test compile/bitwise-shift/local/2
+(define-test compile/arithmetic-shift/local/2
     (let ((shift (- 0 4)))
-      (bitwise-shift 0xf0 shift))
+      (arithmetic-shift 0xf0 shift))
   0x0f)
 
-(define-test compile/bitwise-shift/local/3
+(define-test compile/arithmetic-shift/local/3
     (let ((shift 0))
-      (bitwise-shift 0x42 shift))
+      (arithmetic-shift 0x42 shift))
   0x42)
 
 (define-test compile/char-at/1
@@ -615,7 +615,7 @@
 ;; NOTE a 32 bit eval cannot read 64 bit numbers, so we need to >> everything by 32 bits there
 ;; NOTE shifting right is signed
 (define-test compile/cell-at/1
-    (bitwise-shift (cell-at (C-string "0123456789abcdefghijklmnopqrst") 0)
+    (arithmetic-shift (cell-at (C-string "0123456789abcdefghijklmnopqrst") 0)
                    (- (- target/cell-size/bits 32)))
   (case target/cell-size/bits
     (32 (if target/little-endian? 0x33323130 0x30313233))
@@ -625,7 +625,7 @@
     (64 (if target/little-endian? 0x37363534 0x3031323))))
 
 (define-test compile/cell-at/2
-    (bitwise-shift (cell-at (C-string "0z0000x01z1111x12z2222x23z3333x3") 1)
+    (arithmetic-shift (cell-at (C-string "0z0000x01z1111x12z2222x23z3333x3") 1)
                    (- (- target/cell-size/bits 32)))
   (case target/cell-size/bits
     (32 (if target/little-endian? 0x30783030 0x30307830))

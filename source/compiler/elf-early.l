@@ -279,7 +279,7 @@
   ;; (the env may hold shadowed bindings); only main/_start and the
   ;; UND externals are global (see relocatable-elf.l)
   (emit-symtab-entry (emit-strtab-entry name)
-                     (+ (bitwise-shift elf/STB_LOCAL 4)
+                     (+ (arithmetic-shift elf/STB_LOCAL 4)
                         elf/STT_OBJECT)
                      0
                      section-index
@@ -289,7 +289,7 @@
 (define-function emit-symtab-entry/function (name value size)
   ;; see the LOCAL note in emit-symtab-entry/variable
   (emit-symtab-entry (emit-strtab-entry name)
-                     (+ (bitwise-shift elf/STB_LOCAL 4)
+                     (+ (arithmetic-shift elf/STB_LOCAL 4)
                         elf/STT_FUNC)
                      0
                      +.text-section-index+

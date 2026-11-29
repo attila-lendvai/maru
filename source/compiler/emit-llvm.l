@@ -52,7 +52,7 @@
                          (if (ordinary-char? c)
                              (putnext c)
                            (putnext ?\\)
-                           (putnext (digit-for (bitwise-shift c -4)))
+                           (putnext (digit-for (arithmetic-shift c -4)))
                            (putnext (digit-for (bitwise-and c 0xf)))))))
       (when prefix
         (string-do c prefix
@@ -1187,7 +1187,7 @@
              ((+  ,ADD) (-   ,SUB) (* ,MUL) (/ ,DIV)
               (bitwise-and  ,AND) (bitwise-or   ,OR ) (bitwise-xor ,XOR)
               (<  ,LT ) (<=  ,LE ) (= ,EQ ) (>= ,GE) (> ,GT) ; (!= ,NE)
-              (arithmethic-shift-left ,ASL) (arithmethic-shift-right  ,ASR)
+              (arithmetic-shift-left ,ASL) (arithmetic-shift-right  ,ASR)
               (char-at		,LOAD-I8)
               (i8-at		,LOAD-I8)
               (i32-at		,LOAD-I32)

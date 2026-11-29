@@ -1,7 +1,7 @@
 ;;; -*- mode: lisp; coding: us-ascii -*-
 
 (define-form WIFEXITED   (status) `(= 0 (bitwise-and ,status 0x7f)))
-(define-form WEXITSTATUS (status) `(bitwise-and (bitwise-shift ,status -8) 0xff))
+(define-form WEXITSTATUS (status) `(bitwise-and (arithmetic-shift ,status -8) 0xff))
 (define-form WIFSIGNALED (status) `(>= (+ 1 (bitwise-and ,status 0x7f)) 2))
 (define-form WTERMSIG    (status) `(bitwise-and ,status 0x7f))
 

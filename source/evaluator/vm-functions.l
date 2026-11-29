@@ -120,7 +120,7 @@
 
 ;; unsigned comparison in the lower realm, where < is signed
 (define-function %unsigned-< (a b)
-  (let ((sign-bit (bitwise-shift 1 (- target/cell-size/bits 1))))
+  (let ((sign-bit (arithmetic-shift 1 (- target/cell-size/bits 1))))
     (< (bitwise-xor a sign-bit) (bitwise-xor b sign-bit))))
 
 (define-function %i64-lo (x)
@@ -177,7 +177,7 @@
 
 (define-vm-function (make-i64 ()) ((lo <long>) (hi <long> 0))
   (if-at-expand (single-cell-boxed-type? <i64>)
-      (box <i64> (bitwise-or lo (bitwise-shift hi 32)))
+      (box <i64> (bitwise-or lo (arithmetic-shift hi 32)))
     (%allocate-two-cell-word <i64> lo hi)))
 
 ;;; <i32> (one cell)
@@ -299,51 +299,54 @@
         (%unsigned-< ahi bhi)))))
 
 ;;; shifts
+;;;
+;;; %shl32 and %logical-shr32 operate on a raw 32-bit payload (not on a
+;;; boxed <i32>); they splice the halves of a two-cell <i64>.
 
-(define-function %raw-shl32 (x n)
+(define-function %shl32 (x n)
   (if (<= 32 n)
       0
-    (bitwise-and (arithmethic-shift-left x n) (%i32-mask))))
+    (bitwise-and (arithmetic-shift-left x n) (%i32-mask))))
 
-(define-function %raw-shr32 (x n)
+(define-function %logical-shr32 (x n)
   (if (<= 32 n)
       0
-    (bitwise-and (arithmethic-shift-right x n)
-                 (- (bitwise-shift 1 (- 32 n)) 1))))
+    (bitwise-and (arithmetic-shift-right x n)
+                 (- (arithmetic-shift 1 (- 32 n)) 1))))
 
-(define-function %i32-shift (x n)
+(define-function %i32-arithmetic-shift (x n)
   (%make-i32 (if (< n 0)
-                 (%raw-shr32 (unbox <i32> x) (- n))
-               (%raw-shl32 (unbox <i32> x) n))))
+                 (%logical-shr32 (unbox <i32> x) (- n))
+               (%shl32 (unbox <i32> x) n))))
 
-(define-function %i64-shift (x n)
+(define-function %i64-arithmetic-shift (x n)
   (if-at-expand (single-cell-boxed-type? <i64>)
       (let ((raw (unbox <i64> x)))
         (if (< n 0)
             (let ((m (- n)))
               (if (<= 64 m)
                   (box <i64> 0)
-                (box <i64> (bitwise-and (arithmethic-shift-right raw m)
-                                        (- (bitwise-shift 1 (- 64 m)) 1)))))
+                (box <i64> (bitwise-and (arithmetic-shift-right raw m)
+                                        (- (arithmetic-shift 1 (- 64 m)) 1)))))
           (if (<= 64 n)
               (box <i64> 0)
-            (box <i64> (arithmethic-shift-left raw n)))))
+            (box <i64> (arithmetic-shift-left raw n)))))
     (let ((lo (%i64-lo x))
           (hi (%i64-hi x)))
       (if (< n 0)
           (let ((m (- n)))
             (cond
               ((<= 64 m) (%make-i64 0 0))
-              ((<= 32 m) (%make-i64 (%raw-shr32 hi (- m 32)) 0))
-              (else (%make-i64 (bitwise-or (%raw-shr32 lo m)
-                                           (%raw-shl32 hi (- 32 m)))
-                               (%raw-shr32 hi m)))))
+              ((<= 32 m) (%make-i64 (%logical-shr32 hi (- m 32)) 0))
+              (else (%make-i64 (bitwise-or (%logical-shr32 lo m)
+                                           (%shl32 hi (- 32 m)))
+                               (%logical-shr32 hi m)))))
         (cond
           ((<= 64 n) (%make-i64 0 0))
-          ((<= 32 n) (%make-i64 0 (%raw-shl32 lo (- n 32))))
-          (else (%make-i64 (%raw-shl32 lo n)
-                           (bitwise-or (%raw-shl32 hi n)
-                                       (%raw-shr32 lo (- 32 n))))))))))
+          ((<= 32 n) (%make-i64 0 (%shl32 lo (- n 32))))
+          (else (%make-i64 (%shl32 lo n)
+                           (bitwise-or (%shl32 hi n)
+                                       (%logical-shr32 lo (- 32 n))))))))))
 
 ;;; dispatch
 
@@ -476,11 +479,11 @@
       ((is <i32> value) (%i32-not value))
       (else (box <long> (bitwise-not (unbox <long> value)))))))
 
-(define-vm-function (bitwise-shift ()) ((value _) (shift <long>))
+(define-vm-function (arithmetic-shift ()) ((value _) (shift <long>))
   (cond
-    ((is <i64> value) (%i64-shift value shift))
-    ((is <i32> value) (%i32-shift value shift))
-    (else (box <long> (bitwise-shift (unbox <long> value) shift)))))
+    ((is <i64> value) (%i64-arithmetic-shift value shift))
+    ((is <i32> value) (%i32-arithmetic-shift value shift))
+    (else (box <long> (arithmetic-shift (unbox <long> value) shift)))))
 
 (define-form define-relation (op helper)
   `(define-vm-function (,op ()) _
@@ -576,11 +579,11 @@
 (define-vm-function (i32->i64 ()) ((value _))
   (%i32->i64 value))
 
-;; NOTE the mask is computed by %U32-MASK instead of being written as
+;; NOTE the mask is computed by %I32-MASK instead of being written as
 ;; the literal 0xffffffff: a 32-bit host reads that literal as -1, so
 ;; the emitted code would differ from a 64-bit host's and break the
-;; bootstrap's fixed point. BITWISE-SHIFT expands against the target's
-;; cell size, so %U32-MASK is identical on every host.
+;; bootstrap's fixed point. ARITHMETIC-SHIFT expands against the target's
+;; cell size, so %I32-MASK is identical on every host.
 (define-vm-function (<i64>-lo ()) ((value _))
   (if-at-expand (single-cell-boxed-type? <i64>)
       (box <i32> (bitwise-and (unbox <i64> value) (%i32-mask)))
@@ -588,7 +591,7 @@
 
 (define-vm-function (<i64>-hi ()) ((value _))
   (if-at-expand (single-cell-boxed-type? <i64>)
-      (box <i32> (bitwise-and (arithmethic-shift-right (unbox <i64> value) 32)
+      (box <i32> (bitwise-and (arithmetic-shift-right (unbox <i64> value) 32)
                               (%i32-mask)))
     (box <i32> (cell-at value 1))))
 

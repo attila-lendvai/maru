@@ -320,7 +320,7 @@
              ((+  ,ADD) (-   ,SUB) (* ,MULTIPLY) (/ ,DIVIDE)
               (bitwise-and ,AND) (bitwise-or ,OR) (bitwise-xor ,XOR)
               (<  ,LT ) (<=  ,LE ) (= ,EQ ) (>= ,GE) (> ,GT) ; (!= ,NE)
-              (arithmethic-shift-left ,ASL) (arithmethic-shift-right  ,ASR)
+              (arithmetic-shift-left ,ASL) (arithmetic-shift-right  ,ASR)
               (char-at		,LOAD-I8)
               (i8-at		,LOAD-I8)
               (i32-at		,LOAD-I32)
@@ -810,7 +810,7 @@
                                    +c-obj/.bss-section-index+
                                    +c-obj/.heap-section-index+)
         (emit-symtab-entry 0
-                           (+ (bitwise-shift elf/STB_LOCAL 4)
+                           (+ (arithmetic-shift elf/STB_LOCAL 4)
                               elf/STT_SECTION)
                            0
                            section-index

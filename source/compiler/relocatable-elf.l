@@ -189,7 +189,7 @@
 (define-function %c-obj-emit-und-symbol (name kind)
   (let ((index (%c-obj-symbol-count)))
     (emit-symtab-entry (emit-strtab-entry name)
-                       (+ (bitwise-shift elf/STB_GLOBAL 4)
+                       (+ (arithmetic-shift elf/STB_GLOBAL 4)
                           (case kind
                             (function	elf/STT_FUNC)
                             (object	elf/STT_OBJECT)
@@ -210,7 +210,7 @@
     (awhen (%find-label (closure-code-label-desig name))
       (incr *c-obj-n-global-symbols*)
       (emit-symtab-entry (emit-strtab-entry (symbol->string name))
-                         (+ (bitwise-shift elf/STB_GLOBAL 4)
+                         (+ (arithmetic-shift elf/STB_GLOBAL 4)
                             elf/STT_FUNC)
                          0
                          (%c-obj-section-index-of (<label>-segment it))
@@ -307,7 +307,7 @@
           ;; (sym << 32 | type). Emit the Elf64 halves separately so a
           ;; 32-bit host never shifts by 32.
           (if (= +elf-class+ elf/ELFCLASS32)
-              (.u32 (bitwise-or (bitwise-shift symbol-index 8)
+              (.u32 (bitwise-or (arithmetic-shift symbol-index 8)
                                 (arch-reloc-type arch type)))
             (.u32 (arch-reloc-type arch type))
             (.u32 symbol-index)))

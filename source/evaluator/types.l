@@ -28,7 +28,7 @@
         (let* ((tag-value	(<immediate-type>-tag-value type))
                (tag-width	(<immediate-type>-tag-width type)))
           (if tag-width
-              (let ((tag-mask (bitwise-not (- (bitwise-shift 1 tag-width)))))
+              (let ((tag-mask (bitwise-not (- (arithmetic-shift 1 tag-width)))))
                 (push conds-late `((= ,tag-value (bitwise-and ptr ,tag-mask)) ,(<type>-name type))))
             (push conds-early `((= ,tag-value ptr) ,(<type>-name type)))))))
     `(define-function type-of (ptr)
@@ -60,7 +60,7 @@
          (let* ((tag-value	(<immediate-type>-tag-value type))
                 (tag-width	(<immediate-type>-tag-width type)))
            (if tag-width
-               (let ((tag-mask (bitwise-not (- (bitwise-shift 1 tag-width)))))
+               (let ((tag-mask (bitwise-not (- (arithmetic-shift 1 tag-width)))))
                  `(= ,tag-value (bitwise-and ,obj ,tag-mask)))
              `(= ,tag-value ,obj))))
         (else
@@ -103,7 +103,7 @@
            (error "box: " type-name " has a variable payload; allocate and fill it directly"))))
       ((is <immediate-type> type)
        ;; TODO error when overflow
-       `(bitwise-or (bitwise-shift ,payload ,(<immediate-type>-tag-width type))
+       `(bitwise-or (arithmetic-shift ,payload ,(<immediate-type>-tag-width type))
                     ,(<immediate-type>-tag-value type)))
       (else
        (error "box: don't know how to deal with "type)))))
@@ -121,10 +121,10 @@
 
       ((is <immediate-type> type)
        (if (< *safety* 2)
-           `(bitwise-shift ,obj ,(- (<immediate-type>-tag-width <long>)))
+           `(arithmetic-shift ,obj ,(- (<immediate-type>-tag-width <long>)))
          `(let ((__obj__ ,obj))
             (assert (is ,type-name __obj__))
-            (bitwise-shift __obj__ ,(- (<immediate-type>-tag-width <long>))))))
+            (arithmetic-shift __obj__ ,(- (<immediate-type>-tag-width <long>))))))
 
       (else
        (error "unbox: don't know how to deal with "type)))))
@@ -133,7 +133,7 @@
  ;; "export" these up into the syntax level, because the compiler
  ;; wants to call them for e.g. dumping strings, and eval-in-target
  ;; wouldn't work from there, because the target has non-evaluatable
- ;; definitions for stuff like bitwise-shift and <long>.
+ ;; definitions for stuff like arithmetic-shift and <long>.
  `(let ()
     (define box		,box)
     (define unbox	,unbox)))
@@ -162,7 +162,7 @@
 ;; KLUDGE the 32-bit mask written as 0xffffffff on a 32-bit host reads that
 ;; literal as -1. this way it's identical on every host.
 (define-function %i32-mask ()
-  (- (bitwise-shift 1 32) 1))
+  (- (arithmetic-shift 1 32) 1))
 
 ;; TODO these could work, but let's do this after the type cleanup.
 ;; then we could eliminate a whole lot of genesis/cell->host
@@ -176,7 +176,7 @@
 
 ;; (define-function <i64>-hi (value)
 ;;   (if-at-expand (single-cell-boxed-type? <i64>)
-;;       (box <i32> (bitwise-and (arithmethic-shift-right (unbox <i64> value) 32)
+;;       (box <i32> (bitwise-and (arithmetic-shift-right (unbox <i64> value) 32)
 ;;                               (%i32-mask)))
 ;;     (box <i32> (cell-at value 1))))
 
