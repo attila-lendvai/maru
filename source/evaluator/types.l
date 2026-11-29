@@ -27,10 +27,10 @@
       (when (is <immediate-type> type)
         (let* ((tag-value	(<immediate-type>-tag-value type))
                (tag-width	(<immediate-type>-tag-width type)))
-          (if tag-width
-              (let ((tag-mask (bitwise-not (- (arithmetic-shift 1 tag-width)))))
-                (push conds-late `((= ,tag-value (bitwise-and ptr ,tag-mask)) ,(<type>-name type))))
-            (push conds-early `((= ,tag-value ptr) ,(<type>-name type)))))))
+          (if (nil? tag-width)
+              (push conds-early `((= ,tag-value ptr) ,(<type>-name type)))
+            (let ((tag-mask (bitwise-not (- (arithmetic-shift 1 tag-width)))))
+              (push conds-late `((= ,tag-value (bitwise-and ptr ,tag-mask)) ,(<type>-name type))))))))
     `(define-function type-of (ptr)
        (cond
          ,@conds-early
@@ -59,10 +59,10 @@
         ((is <immediate-type> type)
          (let* ((tag-value	(<immediate-type>-tag-value type))
                 (tag-width	(<immediate-type>-tag-width type)))
-           (if tag-width
-               (let ((tag-mask (bitwise-not (- (arithmetic-shift 1 tag-width)))))
-                 `(= ,tag-value (bitwise-and ,obj ,tag-mask)))
-             `(= ,tag-value ,obj))))
+           (if (nil? tag-width)
+               `(= ,tag-value ,obj)
+             (let ((tag-mask (bitwise-not (- (arithmetic-shift 1 tag-width)))))
+               `(= ,tag-value (bitwise-and ,obj ,tag-mask))))))
         (else
          `(= ,type-name (type-of ,obj)))))))
 

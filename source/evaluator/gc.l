@@ -16,8 +16,13 @@
 (define-constant <header>-flags/opaque	2) ; the GC will not look inside opaque objects
 (define-constant <header>-flags/mark	4)
 
+;; A flags cell is a bit set, so its test must compare: the raw cell is
+;; truthy on any flag, and the genesis env carries it as an object.
+(define-form gc/flag-set? (flags flag)
+  `(not (nil? (bitwise-and ,flags ,flag))))
+
 (define-form gc/live-chunk? (header)
-  `(bitwise-and <header>-flags/used (<header>-flags ,header)))
+  `(gc/flag-set? (<header>-flags ,header) <header>-flags/used))
 
 (define-form gc/header-of (arg)
   `(- ,arg ,size-of-<header>))
@@ -97,7 +102,7 @@
 ;; derived based on the actual set of defined types.
 ;; TODO should this also include a canary check? then it would fail gracefully when used in an (assert (oop? ...))
 (define-form oop? (word)
-  `(and ,word
+  `(and (not (nil? ,word))
         (aligned-to-oop? ,word)))
 
 ;; TODO should this check/assert for the actual set of tags? to detect invalid immediate values...
@@ -140,7 +145,8 @@
 
 (define-function gc/acquire-new-heap-space (size)
   (let ((ptr (platform/acquire-memory size)))
-    (or ptr (fatal "out of memory"))
+    (when (nil? ptr)
+      (fatal "out of memory"))
     ;; keep gc/lowest-memory-address as the lowest address across all
     ;; heap blocks, regardless of whether the allocator grows upward or
     ;; downward (e.g. mmap allocates from the top of the address space
@@ -174,7 +180,7 @@
   (%next-object-from-header (<header>-next gc/memory-base)))
 
 (define-function gc/next-object (obj)
-  (when obj
+  (when (true? obj)
     (%next-object-from-header (<header>-next (gc/header-of obj)))))
 
 (define-function gc/sweep ()
@@ -183,21 +189,21 @@
         (nobjs 0)
         (nused 0)
         (nfree 0))
-    (while ptr
+    (while (true? ptr)
       (gc/debug (platform/diag-print "sweep? "(<header>-flags ptr)" "(pointer ptr)" + "(pointer (<header>-size ptr))"\n"))
       (let ((flags (<header>-flags ptr)))
         (if (gc/in-static-space? (gc/payload-of ptr))
             ;; Static-space chunks are never collected; keep used/type, but
             ;; clear the mark bit so the next collection traces them again.
             (let ()
-              (if (bitwise-and flags <header>-flags/used)
+              (if (gc/flag-set? flags <header>-flags/used)
                   (let ()
                     (set nused (+ nused (<header>-size ptr)))
                     (set nobjs (+ nobjs 1)))
                 (set nfree (+ nfree (<header>-size ptr))))
               (set (<header>-flags ptr)
                    (bitwise-and flags (bitwise-not <header>-flags/mark))))
-          (if (bitwise-and flags <header>-flags/mark)
+          (if (gc/flag-set? flags <header>-flags/mark)
               (let ()
                 (safety 3 (and (= 0 (<header>-type ptr)) (fatal "gc/sweep: encountered an object with zero type: " (pointer ptr))))
                 (set nused (+ nused (<header>-size ptr)))
@@ -230,16 +236,16 @@
          ;; gc/let* is missing somewhere, thus an object is not
          ;; recorded as a gc root, and it gets collected.
          (safety 1
-           (or (bitwise-and <header>-flags/used flags)
+           (or (gc/flag-set? flags <header>-flags/used)
                (fatal "gc/mark-and-trace: reached a dead object: " (pointer header))))
-         (or (bitwise-and flags <header>-flags/mark)
+         (or (gc/flag-set? flags <header>-flags/mark)
              (let ()
                (set (<header>-flags header) (bitwise-or flags <header>-flags/mark))
-               (or (bitwise-and flags <header>-flags/opaque)
+               (or (gc/flag-set? flags <header>-flags/opaque)
                    (let ((index (bytes-to-words (<header>-size header))))
                      (gc/debug (platform/diag-print "mark "(pointer header)" wordsize "index" type "(<header>-type header)"\n"))
                      (safety 2 (or (not (= 0 (<header>-type header))) (fatal "gc/mark-and-trace: encountered an object with zero type: " (pointer header))))
-                     (while index
+                     (while (not (nil? index))
                        (decr index)
                        (gc/debug (platform/diag-print "@"index" "(pointer (cell-at obj index))"\n"))
                        ;; (safety 3 (let ((next (cell-at obj index)))
@@ -269,7 +275,7 @@
     ;; maintain an exact root set for it: treat every live static-space
     ;; chunk as a root so its dynamic referents stay alive.
     (let ((chunk gc/memory-base))
-      (while chunk
+      (while (true? chunk)
         (let ((obj (gc/payload-of chunk)))
           (when (and (gc/live-chunk? chunk)
                      (gc/in-static-space? obj))
@@ -332,7 +338,7 @@
                 (let* ((header chunk)
                        (obj (gc/payload-of header)))
                   (set (<header>-flags header)
-                       (if opaque?
+                       (if (true? opaque?)
                            (bitwise-or <header>-flags/used <header>-flags/opaque)
                          <header>-flags/used))
                   (set (<header>-type header) type)
@@ -344,7 +350,7 @@
                   (set result obj)))))
           (and (not result)
                (!= first (set chunk (<header>-next chunk))))))
-      (unless result
+      (unless (true? result)
         (gc/grow-heap (max (+ size-of-<header> requested-size)
                            gc/minimum-growth-unit))))
     result))
@@ -387,7 +393,7 @@
     (safety 1 (assert (not (gc/in-read-only-space? start))))
     (set gc/memory-base start)
     (set gc/lowest-memory-address start)
-    (if image?
+    (if (true? image?)
         (let ()
           ;; the free chunk the image ends with closes the ring
           (safety 1 (assert (= start (cell-at free 0))))

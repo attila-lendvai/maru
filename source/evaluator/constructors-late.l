@@ -17,10 +17,11 @@
         ((< dir 0)	(set hi (- mid 1)))
         ((> dir 0)	(set lo (+ mid 1)))
         (else		(set result candidate))))
-    (or result
-        (if inserter
-            (inserter array lo item)
-          ()))))
+    (if (true? result)
+        result
+      (if (true? inserter)
+          (inserter array lo item)
+        ()))))
 
 (define-function %intern-symbol (symbols-array str)
   (%array-binary-search symbols-array

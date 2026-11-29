@@ -30,7 +30,7 @@
          (let* ((needed-capacity (* needed-size ,element-size-in-bytes))
                 (elements	(slot-value ,type-name elements obj))
                 (size		(,length-name obj))
-                (capacity	(if elements
+                (capacity	(if (true? elements)
                                     (/ (gc/object-size elements)
                                        ,element-size-in-bytes)
                                   0)))

@@ -581,6 +581,12 @@
 (define-form nil? (obj)
   `(= () ,obj))
 
+;; TRUE? is NIL?'s complement. A form, like NIL?, so that both realms
+;; expand it the same way: in compiled code it becomes (not (= () obj)),
+;; and in the genesis env NIL? and NOT resolve to the genesis shims.
+(define-form true? (obj)
+  `(not (nil? ,obj)))
+
 (define-function long?		(obj)	(= <long>	(type-of obj)))
 (define-function expr?		(obj)	(= <expr>	(type-of obj)))
 (define-function variable?	(obj)	(= <variable>	(type-of obj)))

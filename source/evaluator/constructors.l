@@ -161,6 +161,6 @@
 
 (define-function context (home caller env)
   (let ((res (base-context home env)))
-    (when caller
+    (when (true? caller)
       (set (<context>-callee caller) res))
     res))
