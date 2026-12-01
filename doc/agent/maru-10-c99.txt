@@ -120,7 +120,7 @@
      <pair>           (head tail)               C may keep a trailing
                                                 source slot for diags
      <target-function> (program-code)           [+name, +profiler]
-     <lower-cell>     boxed-word (raw payload word)
+     <cell>     boxed-word (raw payload word)
 
    Feature flags that change layouts, all on by default in boot.l:
    debug-info (env.name), track-expr-names (expr.name,
@@ -151,7 +151,7 @@
 
    maru.10's host-extras.l/slave-extras.l exist to bridge from a
    *maru.9* host: <module>-globals kludges, begin/print-list/
-   lower-cell->long stubs, repl-stream/cell-at stubs. A maru.10-
+   cell->long stubs, repl-stream/cell-at stubs. A maru.10-
    semantics C host must not load them; the compile runs with
    evolving? = () (default). Only boot.l's verbose message and
    run-compiler.l's disabled stats mention evolving?, so this is
@@ -234,7 +234,7 @@
         number->string integer->string string->number string->integer
         bitwise-and bitwise-or bitwise-xor bitwise-not bitwise-shift
         < <= > >= cell-at set-cell-at (stubs ok) copy-oops
-        long->lower-cell lower-cell->long lower/$put-all
+        long->cell cell->long lower/$put-all
         pointer->target-function
         memory-block memory-block/at set-memory-block/at
         memory-block/length memory-block->lower/function
@@ -265,7 +265,7 @@
    Host side tagging stays: oop = even/aligned pointer, odd = immediate.
    <long> = (n << 1) | 1 (63 bit on x86_64), () = 0. No boxing of
    overflow: m10 has no boxed <long>; overflow is a bug.
-   <lower-cell> = boxed-word with a raw payload word.
+   <cell> = boxed-word with a raw payload word.
 
 ** Strings
 
@@ -285,7 +285,7 @@
 
 ** Primitives
 
-   Each primitive is a <target-function>: program-code = <lower-cell>
+   Each primitive is a <target-function>: program-code = <cell>
    holding a pointer to a C function with signature oop f(oop args, oop
    ctx). apply() dispatches on <target-function> and calls through it.
    The nine special forms are wrapped in <fixed>.
@@ -317,7 +317,7 @@
      [ ] + - * / = < <= > >= not bitwise-*
      [ ] string ops, array ops, string->symbol, symbol->string
      [ ] allocate allocate-data oop-at set-oop-at copy-oops
-     [ ] memory-block family, lower-cell family, cell-at
+     [ ] memory-block family, cell family, cell-at
      [ ] environment variable form fixed vm-function
      [ ] warn print print-all dump dump-all abort exit
      [ ] current-globals set-current-globals defined?

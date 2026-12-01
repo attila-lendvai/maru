@@ -79,7 +79,7 @@ enum {
   Context		= 17,
   Pair			= 18,
   TargetFunction	= 19,
-  LowerCell		= 20
+  Cell		= 20
 };
 
 struct Data		{ };			/* raw bytes, never traced */
@@ -97,7 +97,7 @@ struct Variable		{ oop name, value, env, index; };
 struct Env		{ oop parent, level, offset, bindings, stable, name; };
 struct Context		{ oop home, env, bindings, callee; };
 struct TargetFunction	{ oop program_code, name; };
-struct LowerCell	{ void *word; };
+struct Cell	{ void *word; };
 
 union Object {
   struct Data		Data;
@@ -114,7 +114,7 @@ union Object {
   struct Env		Env;
   struct Context	Context;
   struct TargetFunction	TargetFunction;
-  struct LowerCell	LowerCell;
+  struct Cell	Cell;
 };
 
 #define setType(OBJ, TYPE)		(ptr2hdr(OBJ)->type= (TYPE))
@@ -388,10 +388,10 @@ static oop newArray(size_t capacity)
 }
 
 /*; a raw word in the lower realm, boxed so that it can live in the heap */
-static oop newLowerCell(void *word)
+static oop newCell(void *word)
 {
-  oop obj= _newBits(LowerCell, sizeof(void *), __FILE__, __LINE__);
-  set(obj, LowerCell,word, word);
+  oop obj= _newBits(Cell, sizeof(void *), __FILE__, __LINE__);
+  set(obj, Cell,word, word);
   return obj;
 }
 
@@ -732,7 +732,7 @@ static void fdump_(FILE *stream, oop obj, int storing)
     case Long:		fprintf(stream, "%ld", getLong(obj));				break;
     case String:	fprintString(stream, obj, storing);				break;
     case Symbol:	fprintf(stream, "%s", symbolBytes(obj));			break;
-    case LowerCell:	fprintf(stream, "<lower-cell %p>", get(obj, LowerCell,word));	break;
+    case Cell:	fprintf(stream, "<cell %p>", get(obj, Cell,word));	break;
     case Pair: {
       fprintf(stream, "(");
       while (isPair(obj)) {
@@ -789,7 +789,7 @@ static oop	f_while= nil, f_if= nil, f_and= nil, f_or= nil, f_quote= nil;
 static oop	s_let= nil, s_define= nil, s_lambda= nil, s_set= nil;
 static oop	s_if= nil, s_while= nil, s_and= nil, s_or= nil;
 
-/* the host's stream objects are <lower-cell>s holding a FILE* */
+/* the host's stream objects are <cell>s holding a FILE* */
 static oop	standardInput= nil, standardOutput= nil, standardError= nil, debugOutput= nil;
 
 static oop expand(oop exp, oop env, int oneStep);
@@ -891,13 +891,13 @@ static void captureWellKnownGlobals(void)
 
 static FILE *streamFile(oop stream, const char *who)
 {
-  if (!is(LowerCell, stream)) fatal("%s: not a stream", who);
-  return (FILE *)get(stream, LowerCell,word);
+  if (!is(Cell, stream)) fatal("%s: not a stream", who);
+  return (FILE *)get(stream, Cell,word);
 }
 
 static oop newHostStream(FILE *file)
 {
-  return newLowerCell((void *)file);
+  return newCell((void *)file);
 }
 
 /*;
@@ -1393,7 +1393,7 @@ static oop apply(oop fun, oop args, oop ctx)
   if (is(Expr, fun))		return applyExpr(fun, args, ctx);
   if (is(TargetFunction, fun)) {
     oop cell= get(fun, TargetFunction,program_code);
-    imp_t imp= (imp_t)get(cell, LowerCell,word);
+    imp_t imp= (imp_t)get(cell, Cell,word);
     return imp(args, ctx);
   }
   {
@@ -1736,7 +1736,7 @@ static oop prim_cell_at(oop args, oop ctx)
   oop	 base= car(args);
   size_t byteIndex= getLong(car(cdr(args)));
   (void)ctx;
-  return newLowerCell(*(void **)((char *)base + byteIndex));
+  return newCell(*(void **)((char *)base + byteIndex));
 }
 
 static oop prim_set_cell_at(oop args, oop ctx)
@@ -1746,7 +1746,7 @@ static oop prim_set_cell_at(oop args, oop ctx)
   oop	 value= car(cdr(cdr(args)));
   void **cell= (void **)((char *)base + byteIndex);
   (void)ctx;
-  if (is(LowerCell, value))	*cell= get(value, LowerCell,word);
+  if (is(Cell, value))	*cell= get(value, Cell,word);
   else				*cell= (void *)(uintptr_t)getLong(value);
   return value;
 }
@@ -1904,17 +1904,17 @@ static oop prim_symbol_to_string(oop args, oop ctx)
   return symbolName(obj);
 }
 
-static oop prim_lower_cell_to_long(oop args, oop ctx)
+static oop prim_cell_to_long(oop args, oop ctx)
 {
   (void)ctx;
   /* lossy by design, see vm-functions.l */
-  return (oop)((((uintptr_t)get(car(args), LowerCell,word)) << longTagBits) | longTagMask);
+  return (oop)((((uintptr_t)get(car(args), Cell,word)) << longTagBits) | longTagMask);
 }
 
-static oop prim_long_to_lower_cell(oop args, oop ctx)
+static oop prim_long_to_cell(oop args, oop ctx)
 {
   (void)ctx;
-  return newLowerCell((void *)(uintptr_t)((long)car(args) >> longTagBits));
+  return newCell((void *)(uintptr_t)((long)car(args) >> longTagBits));
 }
 
 /* source/conversion-min.l: long->string/emit, but in C */
@@ -2290,16 +2290,16 @@ static oop prim_file_open(oop args, oop ctx)
 {
   FILE *file= fopen(stringCString(car(args)), stringCString(car(cdr(args))));
   (void)ctx;
-  return file ? newLowerCell((void *)file) : nil;
+  return file ? newCell((void *)file) : nil;
 }
 
 static oop prim_file_close(oop args, oop ctx)
 {
   oop handle= car(args);
   (void)ctx;
-  if (!is(LowerCell, handle)) fatal("file-close: not a file handle");
-  if (fclose((FILE *)get(handle, LowerCell,word))) return nil;
-  set(handle, LowerCell,word, 0);
+  if (!is(Cell, handle)) fatal("file-close: not a file handle");
+  if (fclose((FILE *)get(handle, Cell,word))) return nil;
+  set(handle, Cell,word, 0);
   return intern("true");
 }
 
@@ -2308,8 +2308,8 @@ static oop prim_file_read_byte(oop args, oop ctx)
   oop handle= car(args);
   int c;
   (void)ctx;
-  if (!is(LowerCell, handle)) fatal("file-read-byte: not a file handle");
-  c= getc((FILE *)get(handle, LowerCell,word));
+  if (!is(Cell, handle)) fatal("file-read-byte: not a file handle");
+  c= getc((FILE *)get(handle, Cell,word));
   return (EOF == c) ? nil : newLong(c);
 }
 
@@ -2318,8 +2318,8 @@ static oop prim_file_write_byte(oop args, oop ctx)
   oop character= car(args);
   oop handle= car(cdr(args));
   (void)ctx;
-  if (!is(LowerCell, handle)) fatal("file-write-byte: not a file handle");
-  if (EOF == putc((int)getLong(character), (FILE *)get(handle, LowerCell,word))) return nil;
+  if (!is(Cell, handle)) fatal("file-write-byte: not a file handle");
+  if (EOF == putc((int)getLong(character), (FILE *)get(handle, Cell,word))) return nil;
   return intern("true");
 }
 
@@ -2429,8 +2429,8 @@ static primitive_t primitives[]= {
   { "string-insert",		prim_string_insert,		0 },
   { "string-insert-all",	prim_string_insert_all,		0 },
   { "string-compare",		prim_string_compare,		0 },
-  { "lower-cell->long",		prim_lower_cell_to_long,	0 },
-  { "long->lower-cell",		prim_long_to_lower_cell,	0 },
+  { "cell->long",		prim_cell_to_long,	0 },
+  { "long->cell",		prim_long_to_cell,	0 },
   { "number->string",		prim_number_to_string,		0 },
   { "integer->string",		prim_number_to_string,		0 },
   { "string->number",		prim_string_to_number,		0 },
@@ -2500,7 +2500,7 @@ static primitive_t primitives[]= {
 
 static oop newTargetFunction(const char *name, imp_t imp)
 {
-  oop cell= newLowerCell((void *)imp);			GC_PROTECT(cell);
+  oop cell= newCell((void *)imp);			GC_PROTECT(cell);
   oop fn= newOops(TargetFunction);			GC_PROTECT(fn);
   set(fn, TargetFunction,program_code, cell);
   set(fn, TargetFunction,name, newString(name));
@@ -2620,6 +2620,9 @@ static void initialize(void)
   environmentDefine(theMaru, intern("true"), intern("true"));
   environmentDefine(theMaru, intern("*verbosity*"), newLong(verbosity));
   environmentDefine(theMaru, intern("*optimised*"), newLong(optimize));
+  /* the lower realm's cell size, as in populate-env-with-maru-primitives */
+  environmentDefine(theMaru, intern("lower/cell-size/bits"),
+                    newLong((long)sizeof(void *) * 8));
 
   /* the *expanders* etc. arrays, as in populate-env-with-maru-primitives */
   environmentDefine(theMaru, intern("*expanders*"), newArray(0));
