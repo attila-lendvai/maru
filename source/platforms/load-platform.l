@@ -33,29 +33,22 @@
                           (= target/platform "posix")
                           (= elf-emission-type "c-obj"))))
 
-;; Does the image carry the heap's own chunks (the trailing free chunk,
-;; and the root vector)? The ELF writers do. The LLVM backend still
-;; starts from a zeroed global, so it stamps its first free chunk at
-;; startup. A 32-bit host keeps using the seed as well.
-(define genesis-host? (and (= 64 lower/cell-size/bits)
-                           (not (= *compiler-backend* "llvm"))))
-
-(eval-in-slave `(set (feature genesis) ,genesis-host?))
+;; Every target is compiled with the genesis now. A 32-bit host cannot
+;; carry a 64-bit target's cells; that combination is not supported.
+(eval-in-slave '(set (feature genesis) true))
 
 ;; Build and validate the genesis before the compiler starts: the host
 ;; half creates the genesis env and the shims, then the target half runs
 ;; in that env. Both stage-0 and the later stages load it, so its type
 ;; registration is identical everywhere.
-(when genesis-host?
-  (load "source/compiler/genesis-host.l"))
+(load "source/compiler/genesis-host.l")
 
-(when-at-expand genesis-host?
-  ;; genesis.l runs in the genesis env, so its LOAD goes through the
-  ;; genesis env's shim, which does not record into the host's
-  ;; *load-history*. Record it here, or a changed genesis.l would not
-  ;; trigger a rebuild.
-  (eval-in-genesis '(load "source/compiler/genesis.l"))
-  (set *load-history* (cons "source/compiler/genesis.l" *load-history*)))
+;; genesis.l runs in the genesis env, so its LOAD goes through the
+;; genesis env's shim, which does not record into the host's
+;; *load-history*. Record it here, or a changed genesis.l would not
+;; trigger a rebuild.
+(eval-in-genesis '(load "source/compiler/genesis.l"))
+(set *load-history* (cons "source/compiler/genesis.l" *load-history*))
 
 ;; The normalized target/arch values each backend can emit for. A new
 ;; arch in setup-target.l must be paired with the backends implementing

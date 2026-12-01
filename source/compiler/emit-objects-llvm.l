@@ -9,48 +9,24 @@
 ;;;
 ;;; Emitting objects
 ;;;
-(let ((flags		(slave-value (+ <header>-flags/used <header>-flags/opaque)))
-      ;; TODO FIXME if this let is a let*, and the canary-value
-      ;; binding is also uncommented, then it results in
-      ;; confused bindings and/or closure capturing that
-      ;; crashes while compiling (ERROR: cannot apply: 13 of
-      ;; type: 7). i couldn't yet extract a reproducer.
+;;; Literals are payload references into the genesis image.
 
-      ;;(canary-value (slave-value +canary-value+))
-      (canary-emitter	(if (feature object-canary)
-                            (lambda () (print ", %word "(slave-value +canary-value+)))
-                          (lambda ()))))
-  (define-function emit-object/header (type-id)
-    (print "%\"<header>\" { %word "flags", %word "type-id)
-    (canary-emitter)
-    (print "}")))
-
-(let ((type-id		(slave-value (<type>-slave-id <lower/function>)))
-      (name-factory	(when (feature track-expr-names)
-                          (lambda (name -c-)
-                            (if name
-                                (compile-object (symbol->string name) -c-)
-                              "null"))))
-      (profiler?		(feature profiler)))
+(let ((emit-name?	(feature track-expr-names)))
   (define-function emit-object/<lower/function> (expr name entry-label -c-)
-    (let ((object-label	(if name
-                            (closure-object-label name)
-                          (GLOBAL (unique-name "oclosure"))))
-          (name-object	(when name-factory (name-factory name -c-)))
-          (counter	(when profiler? (compile-object 0 -c-))))
-      ;; TODO? this here is an (emit DEFINE (CONSTANT ...) ...) inlined
-      (print object-label" = private unnamed_addr constant %\"<lower/function-h>\" { ")
-      (emit-object/header type-id)
-      (print ", %\"<lower/function>\" { %oop bitcast (")
-      (emit-llvm-fn-type-for-expr expr)
-      (print "* "entry-label" to %oop)")
-      (when name-object
-        (print ", %\"<string-h>\"* "name-object))
-      (when counter
-        (print ", %oop ")
-        (emit/object-reference/in-constants name-object))
-      (print " }}\n")
-      (CONSTANT object-label))))
+    (let* ((name-oop	(when (and name emit-name?)
+                              (genesis/string (symbol->string name))))
+           (name-offset	(if name-oop
+                                (<genesis-oop>-offset name-oop)
+                              0))
+           (object	(eval-in-genesis `(genesis/function ,name-offset)))
+           (offset	(genesis/cell->host object))
+           (alias	(emit/genesis-alias offset)))
+      (llvm/register-genesis-code-pointer offset entry-label)
+      (when (and name (not (feature redefinable-functions-in-target)))
+        (print (GLOBAL name) " = private alias [0 x i8], ptr "
+               "getelementptr (i8, ptr " (GLOBAL 'heap-image-start)
+               ", i64 " (- offset genesis/heap-start) ")\n"))
+      (CONSTANT alias))))
 
 (cond
   ((slave-value (is <immediate-type> <long>))
@@ -59,36 +35,19 @@
      (LITERAL (eval-in-slave `(box <long> ,self)))))
 
   ((slave-value (single-cell-boxed-type? <long>))
-   (let ((type-id (slave-value (<type>-slave-id <long>))))
-
-     (if-at-expand (feature emit-with-object-headers)
-         (define-method compile-object <long> (-c-)
-           (let ((object-label	(GLOBAL (unique-name "olong"))))
-             ;; TODO? this here is an (emit DEFINE (CONSTANT ...) ...) inlined
-             (print object-label" = private unnamed_addr constant %\"<long-h>\" { ")
-             (emit-object/header type-id)
-             (print ", %\"<long>\" { %word "self" }}\n")
-             object-label))
-       (error "Cannot emit boxed <long> when not emitting full objects"))))
+   (define-method compile-object <long> (-c-)
+     (let* ((oop	(genesis/wrap-oop
+                         (eval-in-genesis `(box <long> ,self))
+                         (eval-in-slave '<long>)))
+            (alias	(emit/genesis-alias (<genesis-oop>-offset oop))))
+       (CONSTANT alias))))
 
   (else (error "compile-object: unexpected slave representation for <long>")))
 
-(let ((type-id (slave-value (<type>-slave-id <string>)))
-      (llvm-type-for-<long> (if (slave-value (is <immediate-type> <long>))
-                                "%word" "%oop")))
-
-  (define-method compile-object <string> (-c-)
-    (let ((elements	(emit-object/C-string self -c-))
-          (object-label	(GLOBAL (unique-name "ostr")))
-          (size		(compile-object (string-length self) -c-)))
-      ;; TODO? this here is an (emit DEFINE (CONSTANT ...) ...) inlined
-      (print object-label" = private unnamed_addr constant %\"<string-h>\" { ")
-      (emit-object/header type-id)
-      ;; FIXME this assumes that <long> is a tagged immediate
-      (print ", %\"<string>\" { "llvm-type-for-<long>" "size)
-      (print ", ptr bitcast (["(+ 1 (string-length self))" x i8]* "
-             elements" to ptr) }}\n")
-      (CONSTANT object-label))))
+(define-method compile-object <string> (-c-)
+  (let* ((oop		(genesis/string self))
+         (alias		(emit/genesis-alias (<genesis-oop>-offset oop))))
+    (CONSTANT alias)))
 
 ;;;
 ;;; Function calls

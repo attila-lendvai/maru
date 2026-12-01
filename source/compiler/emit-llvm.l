@@ -464,13 +464,13 @@
 (define-function emit/header->payload/in-constants (input)
   (print "getelementptr (%\"<header>\", %\"<header>\"* "input", i32 1)"))
 
-;; Object literals currently carry a header reference. This is the seam
-;; where the genesis image will switch them to payload references.
+;; Object literals are payload references: the genesis aliases name
+;; payloads, and the runtime's oops are payload addresses.
 (define-function emit/object-reference (dest reference)
-  (emit/header->payload dest reference))
+  (println "	"dest" = bitcast ptr "reference" to %oop"))
 
 (define-function emit/object-reference/in-constants (reference)
-  (emit/header->payload/in-constants reference))
+  (print reference))
 
 (define-instruction INLINE	()
   ((string)			(print $1))
@@ -770,6 +770,25 @@
 ;; our own tree knows <nil>. Pick the one this host env knows.
 (define-method compile-object (if-at-expand evolving? <undefined> <nil>) (-c-)
   (LITERAL (target-value false)))
+
+(define-function emit/genesis-alias (offset)
+  (let ((alias-name (unique-name "gobj")))
+    (print (GLOBAL alias-name) " = private alias [0 x i8], ptr "
+           "getelementptr (i8, ptr " (GLOBAL 'heap-image-start)
+           ", i64 " (- offset genesis/heap-start) ")\n")
+    (GLOBAL alias-name)))
+
+(define-function genesis/symbol-literal (str)
+  (let* ((oop	(genesis/symbol str))
+         (alias	(emit/genesis-alias (<genesis-oop>-offset oop))))
+    alias))
+
+(define-method compile-object <symbol> (-c-)
+  (CONSTANT (genesis/symbol-literal (symbol->string self))))
+
+(define-method compile-definition <symbol> (name -c-)
+  (print (GLOBAL name) " = global %oop "
+         (genesis/symbol-literal (symbol->string self)) "\n"))
 
 (define-method compile-object <string> (-c-)
   (emit-object/C-string self -c-))
@@ -1108,6 +1127,12 @@
     (comp value)
     (gen RET (<compiler>-current-value -c-))))
 
+(define-function compile/quote (expr -c-)
+  (let ((obj (second expr)))
+    (typecase obj
+      (<symbol> (gen LOAD (compile-object obj -c-) obj))
+      (else (error "compile/quote: unsupported quoted object: "obj)))))
+
 (define-function compile/address-of-location (expr -c-)
   (let ((quoted (second expr)))
     (when (or (not (pair? quoted))
@@ -1142,6 +1167,7 @@
   (cons (target-value if)		compile/if)
   (cons (target-value while)		compile/while)
   (cons (target-value set)		compile/set)
+  (cons (target-value quote)		compile/quote)
   (cons (target-value lambda)		compile/lambda)
   (cons (target-value return)		compile/return)
   (cons (target-value address-of)	compile/address-of)
@@ -1373,6 +1399,128 @@
       (emit INLINE (eval '*llvm-platform-specific-prelude*)))
     ))
 
+(define llvm/genesis-code-pointers ())
+
+(define-function llvm/register-genesis-code-pointer (offset label)
+  (push llvm/genesis-code-pointers (cons offset label))
+  label)
+
+;; The host's <long> is a tagged immediate and cannot hold all 64 bits
+;; of a target cell; emit the unsigned decimal by long division on the
+;; two 32-bit halves.
+(define-function llvm/print-u64 (lo hi)
+  (let ((digits ())
+        (store-lo (bitwise-and lo 0xffffffff))
+        (store-hi (bitwise-and hi 0xffffffff)))
+    (if (and (zero? store-lo) (zero? store-hi))
+        (push digits 0)
+      (while (or (not (zero? store-lo)) (not (zero? store-hi)))
+        (let* ((remainder	0)
+               (quotient-hi	0)
+               (quotient-lo	0)
+               (current	0))
+          (set current (+ (* remainder 4294967296) store-hi))
+          (set quotient-hi (/ current 10))
+          (set remainder (- current (* quotient-hi 10)))
+          (set current (+ (* remainder 4294967296) store-lo))
+          (set quotient-lo (/ current 10))
+          (set remainder (- current (* quotient-lo 10)))
+          (push digits remainder)
+          (set store-hi quotient-hi)
+          (set store-lo quotient-lo))))
+    (list-do digit digits
+      (print digit))))
+
+(define llvm/genesis-word-type "")
+(define llvm/genesis-start 0)
+(define llvm/genesis-limit 0)
+(define llvm/genesis-first? true)
+
+(define-function llvm/genesis/cell-prefix ()
+  (if llvm/genesis-first?
+      (set llvm/genesis-first? ())
+    (print ",\n")))
+
+(define-function llvm/genesis/raw-cell (offset)
+  (llvm/genesis/cell-prefix)
+  (print llvm/genesis-word-type " ")
+  (if (= 64 (target-value target/cell-size/bits))
+      (llvm/print-u64 (genesis/load-i32 offset)
+                      (genesis/load-i32 (+ offset 4)))
+    (print (bitwise-and (genesis/cell-at offset 0) 0xffffffff))))
+
+(define-function llvm/genesis/pointer-cell (value offset)
+  (if (and (<= llvm/genesis-start value)
+           (<= value llvm/genesis-limit)
+           (= 0 (bitwise-and value (- genesis/cell-bytes 1))))
+      (begin
+        (llvm/genesis/cell-prefix)
+        (print llvm/genesis-word-type " ptrtoint (ptr getelementptr (i8, ptr "
+               (GLOBAL 'heap-image-start) ", i64 "
+               (- value llvm/genesis-start) ") to " llvm/genesis-word-type ")"))
+    (llvm/genesis/raw-cell offset)))
+
+(define-function llvm/genesis/code-cell (label)
+  (llvm/genesis/cell-prefix)
+  (print llvm/genesis-word-type " ptrtoint (ptr " label " to "
+         llvm/genesis-word-type ")"))
+
+(define-function emit-genesis ()
+  (assert (target-value target/little-endian?)
+          "LLVM genesis: only little-endian targets are supported")
+  (let* ((start		genesis/heap-start)
+         (limit		(genesis/limit))
+         (end			(+ limit +genesis-slack+))
+         (cell		genesis/cell-bytes)
+         (cells		(/ (- end start) cell))
+         (header-size		(genesis-value size-of-<header>))
+         (code-pointers	(array (+ 1 (/ (- limit start) cell)))))
+    (assert (= 0 (bitwise-and (- end start) (- cell 1))))
+    (set llvm/genesis-word-type
+         (concat-strings "i" (integer->string
+                              (target-value target/cell-size/bits))))
+    (set llvm/genesis-start start)
+    (set llvm/genesis-limit limit)
+    (set llvm/genesis-first? true)
+    (list-do entry llvm/genesis-code-pointers
+      (set (array-at code-pointers (/ (- (car entry) start) cell))
+           (cdr entry)))
+    (genesis/clip-tail!)
+    (print (GLOBAL 'heap-image-start) " = global [" cells " x %word] [\n")
+    (list-do header (genesis/chain)
+      (let* ((size	(genesis/cell-at header 1))
+             (flags	(genesis/cell-at header 2))
+             (payload	(+ header header-size)))
+        ;; The chain itself is the source of truth for the ring.
+        (llvm/genesis/pointer-cell (genesis/cell-at header 0) header)
+        (for (j 1 (/ header-size cell))
+          (llvm/genesis/raw-cell (+ header (* j cell))))
+        (if (zero? (bitwise-and flags (genesis-value <header>-flags/opaque)))
+            (for (j 0 (/ size cell))
+              (let* ((offset	(+ payload (* j cell)))
+                     (code-pointer	(array-at code-pointers
+                                                   (/ (- offset start) cell))))
+                (if code-pointer
+                    (llvm/genesis/code-cell code-pointer)
+                  (llvm/genesis/pointer-cell (genesis/cell-at offset 0) offset))))
+          (for (j 0 (/ size cell))
+            (llvm/genesis/raw-cell (+ payload (* j cell)))))))
+    (println "]")
+    (print (GLOBAL 'read-only-space-end) " = alias [0 x i8], ptr "
+           (GLOBAL 'heap-image-start) "\n")
+    (print (GLOBAL 'static-space-start) " = alias [0 x i8], ptr "
+           (GLOBAL 'heap-image-start) "\n")
+    (print (GLOBAL 'static-space-end) " = alias [0 x i8], ptr "
+           "getelementptr (i8, ptr " (GLOBAL 'heap-image-start) ", i64 "
+           (- limit start) ")\n")
+    (print (GLOBAL 'heap-image-end) " = alias [0 x i8], ptr "
+           "getelementptr (i8, ptr " (GLOBAL 'heap-image-start) ", i64 "
+           (- end start) ")\n")
+    (let ((globals (genesis/cell->host (eval-in-genesis 'genesis/*globals*))))
+      (print (GLOBAL 'genesis/*globals*) " = alias [0 x i8], ptr "
+             "getelementptr (i8, ptr " (GLOBAL 'heap-image-start) ", i64 "
+             (- globals start) ")\n"))))
+
 (define-function compile-env (env -c-)
   (verbosity 1
     (warn "begin compiling env with "(array-length (<env>-bindings env))" definitions\n\n")
@@ -1392,10 +1540,6 @@
   ;; every data section. Never called.
   (print "define void "(GLOBAL 'read-only-space-start)"() { ret void }\n")
 
-  ;; The static space is a (currently empty) sub-range of the heap image.
-  ;; An alias makes both bounds the same address.
-  (print (GLOBAL 'static-space-start) " = global [0 x i8] zeroinitializer\n")
-  (print (GLOBAL 'static-space-end) " = alias [0 x i8], ptr "(GLOBAL 'static-space-start)"\n")
 
   ;; NOTE this array-do will not pick up any new definitions added to
   ;; the env after the iterations has begun (see e.g. the
@@ -1414,17 +1558,7 @@
 
   (emit-gen-buffer -c-)
 
-  ;; Emitted last, so that it is also laid out last: a zero initialized
-  ;; global lands in bss, after everything else this module defines.
-  (print (GLOBAL 'read-only-space-end) " = global [1 x i8] zeroinitializer\n")
-
-  ;; The initial heap image: zeroed; gc/initialize stamps a chunk over it.
-  ;; Emitted after read-only-space-end so it lies outside the read-only
-  ;; space.
-  (print (GLOBAL 'heap-image-start)
-         " = global [" (/ 512 (target-value target/cell-size/bytes)) ; KLUDGE delme
-         " x %word] zeroinitializer\n")
-  (print (GLOBAL 'heap-image-end) " = global [1 x i8] zeroinitializer\n"))
+  (emit-genesis))
 
 (define-function run-compiler (env output-path)
   (with-open-stream (stream output-path "w")
