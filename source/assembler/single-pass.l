@@ -209,6 +209,19 @@
 ;; relocation mapping, e.g. an absolute imm field), or when TARGET is a
 ;; <label> that holds a deferred value rather than an address.
 (define-function %record-relocation (target type size offset)
+  ;; an image without relocations resolves no external naming: such a
+  ;; reference would be emitted as a zero, and the nil would surface much
+  ;; later, somewhere else
+  (when-at-expand (not (feature relocatable-elf))
+    (when (is <unresolved-symbol> target)
+      (error "%record-relocation: unresolved symbol "
+             (<unresolved-symbol>-name target)
+             " (" (<unresolved-symbol>-kind target) ") at "
+             (<segment>-%name (current-segment)) "+" (current-paddress)
+             "\n  this emission shape has no link phase and no relocations;"
+             "\n  declare compiler-side locations with (label ...) before the"
+             " definitions are compiled, or use the c-obj or standalone shape"
+             " for external symbols")))
   (when (and type
              (or (not (is <label> target))
                  (<label>-address? target)))
