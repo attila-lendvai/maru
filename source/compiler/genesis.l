@@ -295,22 +295,33 @@
       (genesis/write-long (+ offset (* i genesis/cell-bytes)) 0)
       (incr i))))
 
+;; The platform's move-* are memmove: an overlapping move must copy
+;; backwards when the destination is above the source. The genesis has no
+;; memmove, and interning into the sorted symbols array shifts it.
 (define-function genesis/copy-cells (from to count)
   (let ((src (genesis/cell->host from))
         (dst (genesis/cell->host to))
-        (i 0))
-    (while (< i count)
-      (genesis/write-cell (+ dst (* i genesis/cell-bytes))
-                          (genesis/read-cell (+ src (* i genesis/cell-bytes))))
-      (incr i))))
+        (step genesis/cell-bytes))
+    (cond
+      ((< dst src)
+       (for (i 0 count)
+         (genesis/write-cell (+ dst (* i step))
+                             (genesis/read-cell (+ src (* i step))))))
+      ((< src dst)
+       (for (i (- count 1) -1 -1)
+         (genesis/write-cell (+ dst (* i step))
+                             (genesis/read-cell (+ src (* i step)))))))))
 
 (define-function genesis/copy-bytes (from to count)
   (let ((src (genesis/cell->host from))
-        (dst (genesis/cell->host to))
-        (i 0))
-    (while (< i count)
-      (genesis/store-i8 (+ dst i) (genesis/load-i8 (+ src i)))
-      (incr i))))
+        (dst (genesis/cell->host to)))
+    (cond
+      ((< dst src)
+       (for (i 0 count)
+         (genesis/store-i8 (+ dst i) (genesis/load-i8 (+ src i)))))
+      ((< src dst)
+       (for (i (- count 1) -1 -1)
+         (genesis/store-i8 (+ dst i) (genesis/load-i8 (+ src i))))))))
 
 (define-function genesis/cell-at (offset cell-index)
   (let* ((address	(+ offset (* cell-index genesis/cell-bytes)))
