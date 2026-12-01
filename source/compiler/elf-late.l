@@ -670,7 +670,8 @@
     label)
 
   ;; A literal symbol: interning dedupes, so the same name in two places
-  ;; must share the one label.
+  ;; must share the one label. This block is compiled out while evolving?,
+  ;; where there is no genesis to intern into.
   (define-function genesis/symbol-literal (str)
     (let ((oop   (genesis/symbol str))
           (label (label)))

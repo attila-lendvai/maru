@@ -31,8 +31,9 @@
                      (quote ,(if (symbol? name) name (string->symbol name)))))
                 symbols)
          (define-function initialize-symbol-cache () ()))
-    ;; The runtime cache: no genesis, hence no literal symbols. Collapse
-    ;; this when the next evolutionary stage opens.
+    ;; The runtime cache: no genesis while evolving? and on llvm, hence no
+    ;; literal symbols. Collapse this when the next evolutionary stage
+    ;; opens.
     `(let ()
        ,@(map (lambda (name)
                 `(define ,(concat-symbol 'symbol/ name)))
