@@ -254,6 +254,34 @@
 (define-constant +genesis/header-bytes+
   (* (if-at-expand (feature object-canary) 5 4) target/cell-size/bytes))
 
+;; A quoted symbol names the interned <symbol> the genesis carries: the
+;; same name is one object, a different name is another, and the name
+;; slot points at a <string> holding the bytes. No genesis while
+;; evolving? and on llvm, hence the guard.
+(when-at-expand (feature genesis)
+
+  (define global-symbol 'foo)
+
+  (define-test compile/quote/symbol/1
+      (if (= 'foo 'foo) 1 0)
+    1)
+
+  (define-test compile/quote/symbol/2
+      (if (= 'foo 'bar) 1 0)
+    0)
+
+  (define-test compile/quote/symbol/3
+      (char-at (cell-at (cell-at 'foo 0) 1) 0)
+    ?f)
+
+  (define-test compile/quote/symbol/4
+      (cell-at (- 'foo +genesis/header-bytes+) 3)
+    +genesis/symbol-type-id+)
+
+  (define-test compile/quote/symbol/5
+      (if (= global-symbol 'foo) 1 0)
+    1))
+
 ;; The heap image holds pointers that the assembler bakes (ET_EXEC) or
 ;; the loader relocates (c-obj, standalone). Walk its chunk chain up to
 ;; the free chunk the image ends with: every link must stay inside the

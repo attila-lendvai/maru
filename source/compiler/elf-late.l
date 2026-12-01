@@ -256,6 +256,12 @@
   (assert (= (list-length expr) 2))
   (emit LOAD (emit-object/C-string (second expr) -c-)))
 
+(define-function sf/quote (expr -c-)
+  (let ((datum (second expr)))
+    (when (pair? datum)
+      (error "sf/quote: quoted lists are not supported yet: " datum))
+    (comp datum)))
+
 (define *special-forms* (list
   (cons (target-value let)		sf/let)
   (cons (target-value and)		sf/and)
@@ -264,6 +270,7 @@
   (cons (target-value while)		sf/while)
   (cons (target-value set)		sf/set)
   (cons (target-value lambda)		sf/lambda)
+  (cons (target-value quote)		sf/quote)
   (cons (target-value return)		sf/return)
   (cons (target-value address-of)	sf/address-of)
   (cons (target-value address-of-location) sf/address-of-location)
@@ -638,8 +645,9 @@
 (when-at-expand (not evolving?)
 
   ;; The object labels the emitter must place at a payload: (offset .
-  ;; label). Code-referenced string literals and function objects both
-  ;; need one; emit-genesis resolves them when it lays out the genesis.
+  ;; label). Code-referenced string and symbol literals and function
+  ;; objects all need one; emit-genesis resolves them when it lays out
+  ;; the genesis.
   (define genesis/labels ())
 
   ;; Cells that hold a text address: (offset . label). They are not
@@ -647,13 +655,38 @@
   ;; instead of rebasing them.
   (define genesis/code-pointers ())
 
+  ;; One label per genesis object: interning dedupes, so a literal symbol
+  ;; can register the same offset twice.
   (define-function genesis/register-label (offset label)
-    (push genesis/labels (cons offset label))
-    label)
+    (let ((existing (assq offset genesis/labels)))
+      (if existing
+          (cdr existing)
+        (let ()
+          (push genesis/labels (cons offset label))
+          label))))
 
   (define-function genesis/register-code-pointer (offset label)
     (push genesis/code-pointers (cons offset label))
     label)
+
+  ;; A literal symbol: interning dedupes, so the same name in two places
+  ;; must share the one label.
+  (define-function genesis/symbol-literal (str)
+    (let ((oop   (genesis/symbol str))
+          (label (label)))
+      (genesis/register-label (<genesis-oop>-offset oop) label)))
+
+  (define-method compile-object <symbol> (-c-)
+    (GLOBAL-ADDR (genesis/symbol-literal (symbol->string self))))
+
+  (define-method compile-definition <symbol> (name -c-)
+    (with-current-segment 'data
+      (label! name)
+      (emit-symtab-entry/variable name
+                                  +.data-section-index+
+                                  (current-laddress)
+                                  target/cell-size/bytes)
+      (emit CELL (compile-object self -c-))))
 
   ;; Emit the genesis: the genesis's chunk chain, into the heap segment,
   ;; verbatim. The chain is copied at a fixed offset, so a pointer word is

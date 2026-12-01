@@ -129,6 +129,7 @@
 ;;;
 
 (define genesis/string-type (eval-in-slave '<string>))
+(define genesis/symbol-type (eval-in-slave '<symbol>))
 (define genesis/nil-type (eval-in-slave '<nil>))
 (define genesis/long-type (eval-in-slave '<long>))
 
@@ -163,6 +164,22 @@
         (assert (eval-in-genesis `(string? ,oop))
                 "genesis/string: the type-of hook does not recognize the string proxy"))
       oop)))
+
+;;;
+;;; symbol literals
+;;;
+;;; A literal symbol names the one interned <symbol> the *symbols* table
+;;; holds. Interning it here, before the genesis is emitted, puts it in
+;;; the shipped table, so a runtime STRING->SYMBOL of the same name
+;;; returns the literal itself.
+
+(define-function genesis/symbol (str)
+  (let ((oop (genesis/wrap-oop (eval-in-genesis `(string->symbol ,str))
+                               genesis/symbol-type)))
+    (safety 2
+      (assert (eval-in-genesis `(symbol? ,oop))
+              "genesis/symbol: the type-of hook does not recognize the symbol proxy"))
+    oop))
 
 ;;;
 ;;; target cells
@@ -585,7 +602,6 @@
 ;;; LONG? and the tag tests already go through TYPE-OF and need no shim.
 
 (define genesis/slave-pair-type		(eval-in-slave '<pair>))
-(define genesis/slave-symbol-type	(eval-in-slave '<symbol>))
 (define genesis/slave-array-type	(eval-in-slave '<array>))
 
 ;; The callers only test the result, so the target's symbol/true is not
@@ -597,7 +613,7 @@
   (genesis/is-type-of obj genesis/slave-pair-type))
 
 (define-function genesis/symbol? (obj)
-  (genesis/is-type-of obj genesis/slave-symbol-type))
+  (genesis/is-type-of obj genesis/symbol-type))
 
 (define-function genesis/string? (obj)
   (genesis/is-type-of obj genesis/string-type))
@@ -818,5 +834,9 @@
                                   (environment-define env/*maru* name value))))
       (define-in-maru symbol/*maru*		env/*maru*)
       (define-in-maru symbol/*symbols*	value/*symbols*)
+
+      ;; the genesis env's interning entry point, for the compiler's
+      ;; literal symbols
+      (define string->symbol intern)
 
       (define genesis/*globals* env/maru-user))))
