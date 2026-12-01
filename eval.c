@@ -79,7 +79,9 @@ enum {
   Context		= 17,
   Pair			= 18,
   TargetFunction	= 19,
-  Cell		= 20
+  Cell		= 20,
+  Int32		= 21,
+  Int64		= 22
 };
 
 struct Data		{ };			/* raw bytes, never traced */
@@ -393,6 +395,22 @@ static oop newCell(void *word)
   oop obj= _newBits(Cell, sizeof(void *), __FILE__, __LINE__);
   set(obj, Cell,word, word);
   return obj;
+}
+
+/* a fixed-width raw bit pattern; the payload is one host cell and must
+ * stay atomic so the GC does not mistake it for an oop. */
+static oop newBoxedWord(int type, void *word)
+{
+  oop obj= _newBits(type, sizeof(void *), __FILE__, __LINE__);
+  ((void **)obj)[0]= word;
+  return obj;
+}
+
+static void *boxedWordValue(oop obj)
+{
+  if (!is(Int32, obj) && !is(Int64, obj))
+    fatal("boxedWordValue: not a boxed word: %p", (void *)obj);
+  return ((void **)obj)[0];
 }
 
 /*; generic slot access: (oop-at obj index) */
@@ -733,6 +751,8 @@ static void fdump_(FILE *stream, oop obj, int storing)
     case String:	fprintString(stream, obj, storing);				break;
     case Symbol:	fprintf(stream, "%s", symbolBytes(obj));			break;
     case Cell:	fprintf(stream, "<cell %p>", get(obj, Cell,word));	break;
+    case Int32:	fprintf(stream, "<i32 %ld>", (long)(int32_t)(uintptr_t)boxedWordValue(obj));	break;
+    case Int64:	fprintf(stream, "<i64 %lld>", (long long)(int64_t)(uintptr_t)boxedWordValue(obj));	break;
     case Pair: {
       fprintf(stream, "(");
       while (isPair(obj)) {
@@ -1769,6 +1789,148 @@ static oop prim_set_byte_at(oop args, oop ctx)
   return value;
 }
 
+/*; memory blocks and the width-explicit cell accessors */
+static oop prim_memory_block(oop args, oop ctx)
+{
+  long capacity= isPair(args) ? getLong(car(args)) : 0;
+  oop obj;
+  (void)ctx;
+  obj= newOops(MemoryBlock);				GC_PROTECT(obj);
+  set(obj, MemoryBlock,size, newLong(0));
+  set(obj, MemoryBlock,elements, capacity > 0 ? newDataSized((size_t)capacity) : nil);
+  GC_UNPROTECT(obj);
+  return obj;
+}
+
+static oop memoryBlockElements(oop array)	{ return get(array, MemoryBlock,elements); }
+
+static size_t memoryBlockCapacity(oop array)
+{
+  oop elements= memoryBlockElements(array);
+  return elements ? GC_size(elements) : 0;
+}
+
+static void memoryBlockEnsure(oop array, size_t needed)
+{
+  oop	 elements= memoryBlockElements(array);
+  size_t capacity= elements ? GC_size(elements) : 0;
+  oop	 newElements;
+  size_t newCapacity;
+  if (capacity >= needed) return;
+  newCapacity= capacity ? capacity : 16;
+  while (newCapacity < needed) newCapacity*= 2;
+  newElements= newDataSized(newCapacity);		GC_PROTECT(newElements);
+  if (elements) memcpy(newElements, elements, capacity);
+  set(array, MemoryBlock,elements, newElements);
+  GC_UNPROTECT(newElements);
+  if (getLong(get(array, MemoryBlock,size)) < (long)needed)
+    set(array, MemoryBlock,size, newLong((long)needed));
+}
+
+static oop prim_memory_block_at(oop args, oop ctx)
+{
+  oop	 array= car(args);
+  size_t index= getLong(car(cdr(args)));
+  (void)ctx;
+  if (index >= memoryBlockCapacity(array)) fatal("memory-block/at: index out of bounds: %ld", (long)index);
+  return newLong((unsigned char)((char *)memoryBlockElements(array))[index]);
+}
+
+static oop prim_set_memory_block_at(oop args, oop ctx)
+{
+  oop	 array= car(args);
+  size_t index= getLong(car(cdr(args)));
+  oop	 value= car(cdr(cdr(args)));
+  (void)ctx;
+  if (isLong(value)) {
+    memoryBlockEnsure(array, index + 1);
+    ((char *)memoryBlockElements(array))[index]= (char)getLong(value);
+  } else if (is(Cell, value)) {
+    memoryBlockEnsure(array, index + sizeof(void *));
+    *(void **)((char *)memoryBlockElements(array) + index)= get(value, Cell,word);
+  } else {
+    fatal("set-memory-block/at: don't know how to handle value: %p", (void *)value);
+  }
+  return value;
+}
+
+static oop prim_memory_block_length(oop args, oop ctx)
+{
+  (void)ctx;
+  return get(car(args), MemoryBlock,size);
+}
+
+static oop prim_i32_at(oop args, oop ctx)
+{
+  oop	 array= car(args);
+  size_t index= getLong(car(cdr(args)));
+  uint32_t value;
+  (void)ctx;
+  if (index + 4 > memoryBlockCapacity(array)) fatal("i32-at: index out of bounds: %ld", (long)index);
+  memcpy(&value, (char *)memoryBlockElements(array) + index, sizeof(value));
+  return newBoxedWord(Int32, (void *)(uintptr_t)value);
+}
+
+static oop prim_set_i32_at(oop args, oop ctx)
+{
+  oop	 array= car(args);
+  size_t index= getLong(car(cdr(args)));
+  oop	 value= car(cdr(cdr(args)));
+  uint32_t raw;
+  (void)ctx;
+  if (isLong(value))		raw= (uint32_t)getLong(value);
+  else if (is(Int32, value))	raw= (uint32_t)(uintptr_t)boxedWordValue(value);
+  else				fatal("set-i32-at: don't know how to handle value: %p", (void *)value);
+  memoryBlockEnsure(array, index + 4);
+  memcpy((char *)memoryBlockElements(array) + index, &raw, sizeof(raw));
+  return value;
+}
+
+static oop prim_i64_at(oop args, oop ctx)
+{
+  oop	 array= car(args);
+  size_t index= getLong(car(cdr(args)));
+  uint64_t value;
+  (void)ctx;
+  if (index + 8 > memoryBlockCapacity(array)) fatal("i64-at: index out of bounds: %ld", (long)index);
+  memcpy(&value, (char *)memoryBlockElements(array) + index, sizeof(value));
+  return newBoxedWord(Int64, (void *)(uintptr_t)value);
+}
+
+static oop prim_set_i64_at(oop args, oop ctx)
+{
+  oop	 array= car(args);
+  size_t index= getLong(car(cdr(args)));
+  oop	 value= car(cdr(cdr(args)));
+  uint64_t raw;
+  (void)ctx;
+  if (isLong(value))		raw= (uint64_t)getLong(value);
+  else if (is(Int64, value))	raw= (uint64_t)(uintptr_t)boxedWordValue(value);
+  else				fatal("set-i64-at: don't know how to handle value: %p", (void *)value);
+  memoryBlockEnsure(array, index + 8);
+  memcpy((char *)memoryBlockElements(array) + index, &raw, sizeof(raw));
+  return value;
+}
+
+static oop prim_i64_lo(oop args, oop ctx)
+{
+  (void)ctx;
+  return newCell(boxedWordValue(car(args)));
+}
+
+static oop prim_i64_hi(oop args, oop ctx)
+{
+  (void)ctx;
+  return newLong(0);
+}
+
+static oop prim_i32_to_i64(oop args, oop ctx)
+{
+  int32_t value= (int32_t)(uintptr_t)boxedWordValue(car(args));
+  (void)ctx;
+  return newCell((void *)(intptr_t)(int64_t)value);
+}
+
 /*; strings */
 static oop prim_string(oop args, oop ctx)
 {
@@ -2419,6 +2581,17 @@ static primitive_t primitives[]= {
   { "set-cell-at",		prim_set_cell_at,		0 },
   { "byte-at",			prim_byte_at,			0 },
   { "set-byte-at",		prim_set_byte_at,		0 },
+  { "memory-block",		prim_memory_block,		0 },
+  { "memory-block/at",		prim_memory_block_at,		0 },
+  { "set-memory-block/at",	prim_set_memory_block_at,	0 },
+  { "memory-block/length",	prim_memory_block_length,	0 },
+  { "i32-at",			prim_i32_at,			0 },
+  { "set-i32-at",		prim_set_i32_at,		0 },
+  { "i64-at",			prim_i64_at,			0 },
+  { "set-i64-at",		prim_set_i64_at,		0 },
+  { "<i64>-lo",			prim_i64_lo,			0 },
+  { "<i64>-hi",			prim_i64_hi,			0 },
+  { "i32->i64",			prim_i32_to_i64,		0 },
 
   { "string",			prim_string,			0 },
   { "string-length",		prim_string_length,		0 },
