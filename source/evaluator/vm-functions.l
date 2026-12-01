@@ -110,96 +110,308 @@
 (define-vm-function (not ()) (thing)
   (if thing () symbol/true))
 
-;; -, +, *, and / all have some peculiarities that makes them somewhat resistant to macrology
+;;;
+;;; boxed words
+;;;
+;;; <i32> and <i64> are one host cell.  The 64-bit host is the only
+;;; supported genesis host; the two-cell <i64> is not backported.
+;;; The helpers use the lower-realm raw operators.
+
+(define-function %i32-mask () (- (bitwise-shift 1 32) 1))
+
+(define-function %long->i32 (x)
+  (box <i32> (bitwise-and (unbox <long> x) (%i32-mask))))
+
+(define-function %long->i64 (x)
+  (box <i64> (unbox <long> x)))
+
+(define-function %i32-sign-extend (raw)
+  (bitwise-shift (bitwise-shift raw 32) -32))
+
+(define-function %i32->i64 (x)
+  (box <i64> (%i32-sign-extend (unbox <i32> x))))
+
+(define-function %numeric? (x)
+  (or (is <long> x) (is <i32> x) (is <i64> x)))
+
+(define-function %to-i32 (x)
+  (cond
+    ((is <i32> x) x)
+    ((is <long> x) (%long->i32 x))
+    (else (error "%to-i32: not a number: " x))))
+
+(define-function %to-i64 (x)
+  (cond
+    ((is <i64> x) x)
+    ((is <i32> x) (%i32->i64 x))
+    ((is <long> x) (%long->i64 x))
+    (else (error "%to-i64: not a number: " x))))
+
+(define-vm-function (make-i32 ()) ((value <long>))
+  (%long->i32 value))
+
+(define-vm-function (make-i64 ()) ((lo <long>) (hi <long> 0))
+  (box <i64> (bitwise-or lo (bitwise-shift hi 32))))
+
+;;; <i32>
+
+(define-function %i32-add (a b)
+  (box <i32> (bitwise-and (+ (unbox <i32> a) (unbox <i32> b))
+                          (%i32-mask))))
+
+(define-function %i32-sub (a b)
+  (box <i32> (bitwise-and (- (unbox <i32> a) (unbox <i32> b))
+                          (%i32-mask))))
+
+(define-function %i32-mul (a b)
+  (box <i32> (bitwise-and (* (unbox <i32> a) (unbox <i32> b))
+                          (%i32-mask))))
+
+(define-function %i32-div (a b)
+  (box <i32> (/ (%i32-sign-extend (unbox <i32> a))
+                (%i32-sign-extend (unbox <i32> b)))))
+
+(define-function %i32-and (a b)
+  (box <i32> (bitwise-and (unbox <i32> a) (unbox <i32> b))))
+
+(define-function %i32-or (a b)
+  (box <i32> (bitwise-or (unbox <i32> a) (unbox <i32> b))))
+
+(define-function %i32-xor (a b)
+  (box <i32> (bitwise-xor (unbox <i32> a) (unbox <i32> b))))
+
+(define-function %i32-not (a)
+  (box <i32> (bitwise-and (bitwise-not (unbox <i32> a))
+                          (%i32-mask))))
+
+(define-function %i32-= (a b)
+  (= (unbox <i32> a) (unbox <i32> b)))
+
+(define-function %i32-< (a b)
+  (< (%i32-sign-extend (unbox <i32> a))
+     (%i32-sign-extend (unbox <i32> b))))
+
+;;; <i64>
+
+(define-function %i64-add (a b)
+  (box <i64> (+ (unbox <i64> a) (unbox <i64> b))))
+
+(define-function %i64-sub (a b)
+  (box <i64> (- (unbox <i64> a) (unbox <i64> b))))
+
+(define-function %i64-mul (a b)
+  (box <i64> (* (unbox <i64> a) (unbox <i64> b))))
+
+(define-function %i64-div (a b)
+  (box <i64> (/ (unbox <i64> a) (unbox <i64> b))))
+
+(define-function %i64-and (a b)
+  (box <i64> (bitwise-and (unbox <i64> a) (unbox <i64> b))))
+
+(define-function %i64-or (a b)
+  (box <i64> (bitwise-or (unbox <i64> a) (unbox <i64> b))))
+
+(define-function %i64-xor (a b)
+  (box <i64> (bitwise-xor (unbox <i64> a) (unbox <i64> b))))
+
+(define-function %i64-not (a)
+  (box <i64> (bitwise-not (unbox <i64> a))))
+
+(define-function %i64-= (a b)
+  (= (unbox <i64> a) (unbox <i64> b)))
+
+(define-function %i64-< (a b)
+  (< (unbox <i64> a) (unbox <i64> b)))
+
+;;; shifts
+
+(define-function %i32-arithmetic-shift (x n)
+  (let ((raw (unbox <i32> x)))
+    (if (< n 0)
+        (let ((m (- n)))
+          (if (<= 32 m)
+              (box <i32> (if (< raw 0) -1 0))
+            (box <i32> (bitwise-shift (%i32-sign-extend raw) (- m)))))
+      (if (<= 32 n)
+          (box <i32> 0)
+        (box <i32> (bitwise-shift raw n))))))
+
+(define-function %i64-arithmetic-shift (x n)
+  (let ((raw (unbox <i64> x)))
+    (if (< n 0)
+        (let ((m (- n)))
+          (if (<= 64 m)
+              (box <i64> (if (< raw 0) -1 0))
+            (box <i64> (bitwise-shift raw (- m)))))
+      (if (<= 64 n)
+          (box <i64> 0)
+        (box <i64> (bitwise-shift raw n))))))
+
+;;; dispatch
+
+(define-function %add (a b)
+  (cond
+    ((is <i64> a) (%i64-add a (%to-i64 b)))
+    ((is <i64> b) (%i64-add (%to-i64 a) b))
+    ((is <i32> a) (%i32-add a (%to-i32 b)))
+    ((is <i32> b) (%i32-add (%to-i32 a) b))
+    (else (box <long> (+ (unbox <long> a) (unbox <long> b))))))
+
+(define-function %sub (a b)
+  (cond
+    ((is <i64> a) (%i64-sub a (%to-i64 b)))
+    ((is <i64> b) (%i64-sub (%to-i64 a) b))
+    ((is <i32> a) (%i32-sub a (%to-i32 b)))
+    ((is <i32> b) (%i32-sub (%to-i32 a) b))
+    (else (box <long> (- (unbox <long> a) (unbox <long> b))))))
+
+(define-function %mul (a b)
+  (cond
+    ((is <i64> a) (%i64-mul a (%to-i64 b)))
+    ((is <i64> b) (%i64-mul (%to-i64 a) b))
+    ((is <i32> a) (%i32-mul a (%to-i32 b)))
+    ((is <i32> b) (%i32-mul (%to-i32 a) b))
+    (else (box <long> (* (unbox <long> a) (unbox <long> b))))))
+
+(define-function %div (a b)
+  (cond
+    ((is <i64> a) (%i64-div a (%to-i64 b)))
+    ((is <i64> b) (%i64-div (%to-i64 a) b))
+    ((is <i32> a) (%i32-div a (%to-i32 b)))
+    ((is <i32> b) (%i32-div (%to-i32 a) b))
+    (else (box <long> (/ (unbox <long> a) (unbox <long> b))))))
+
+(define-function %lt (a b)
+  (cond
+    ((is <i64> a) (%i64-< a (%to-i64 b)))
+    ((is <i64> b) (%i64-< (%to-i64 a) b))
+    ((is <i32> a) (%i32-< a (%to-i32 b)))
+    ((is <i32> b) (%i32-< (%to-i32 a) b))
+    (else (< (unbox <long> a) (unbox <long> b)))))
+
+(define-function %eq (a b)
+  (cond
+    ((is <i64> a) (%i64-= a (%to-i64 b)))
+    ((is <i64> b) (%i64-= (%to-i64 a) b))
+    ((is <i32> a) (%i32-= a (%to-i32 b)))
+    ((is <i32> b) (%i32-= (%to-i32 a) b))
+    ((and (is <long> a) (is <long> b)) (= (unbox <long> a) (unbox <long> b)))
+    (else ())))
+
+(define-function %le (a b) (or (%lt a b) (%eq a b)))
+(define-function %gt (a b) (%lt b a))
+(define-function %ge (a b) (%le b a))
+
+(define-function %bitand (a b)
+  (cond
+    ((is <i64> a) (%i64-and a (%to-i64 b)))
+    ((is <i64> b) (%i64-and (%to-i64 a) b))
+    ((is <i32> a) (%i32-and a (%to-i32 b)))
+    ((is <i32> b) (%i32-and (%to-i32 a) b))
+    (else (box <long> (bitwise-and (unbox <long> a) (unbox <long> b))))))
+
+(define-function %bitor (a b)
+  (cond
+    ((is <i64> a) (%i64-or a (%to-i64 b)))
+    ((is <i64> b) (%i64-or (%to-i64 a) b))
+    ((is <i32> a) (%i32-or a (%to-i32 b)))
+    ((is <i32> b) (%i32-or (%to-i32 a) b))
+    (else (box <long> (bitwise-or (unbox <long> a) (unbox <long> b))))))
+
+(define-function %bitxor (a b)
+  (cond
+    ((is <i64> a) (%i64-xor a (%to-i64 b)))
+    ((is <i64> b) (%i64-xor (%to-i64 a) b))
+    ((is <i32> a) (%i32-xor a (%to-i32 b)))
+    ((is <i32> b) (%i32-xor (%to-i32 a) b))
+    (else (box <long> (bitwise-xor (unbox <long> a) (unbox <long> b))))))
+
 (define-vm-function (- ()) _
-  (if (pair? -args-)
-      (let ((value	(if (pair? (get/tail -args-))
-                            ;; 2+ args
-                            (unbox <long> (pop -args-))
-                          ;; 1 arg
-                          0)))
-        (while (pair? -args-)
-          (set value (- value (unbox <long> (pop -args-)))))
-        (box <long> value))
-    ;; 0 args
-    (box <long> 0)))
+  (cond
+    ((and -args- (pair? (get/tail -args-)))
+     (let ((value (pop -args-)))
+       (while -args-
+         (set value (%sub value (pop -args-))))
+       value))
+    (-args- (%sub (box <long> 0) (pop -args-)))
+    (else (box <long> 0))))
 
 (define-vm-function (+ ()) _
-  (let ((value	0))
+  (let ((value (box <long> 0)))
     (while -args-
-      (set value (+ value (unbox <long> (pop -args-)))))
-    (box <long> value)))
+      (set value (%add value (pop -args-))))
+    value))
 
 (define-vm-function (/ ()) _
-  (if (pair? -args-)
-      (let ((value	(unbox <long> (pop -args-))))
-        (while (pair? -args-)
-          (set value (/ value (unbox <long> (pop -args-)))))
-        (box <long> value))
+  (if -args-
+      (let ((value (pop -args-)))
+        (while -args-
+          (set value (%div value (pop -args-))))
+        value)
     (error "operator '/' needs at least one argument")))
 
 (define-vm-function (* ()) _
-  (let ((value	1))
+  (let ((value (box <long> 1)))
     (while -args-
-      (set value (* value (unbox <long> (pop -args-)))))
-    (box <long> value)))
+      (set value (%mul value (pop -args-))))
+    value))
 
-(define-form define-bitwise-operator (op)
+(define-form define-bitwise-operator (op helper)
   `(define-vm-function (,op ()) _
-     (or (pair? -args-) (error ,(concat-strings "operator '"(symbol->string op)"': called with zero arguments")))
-     (let ((value (unbox <long> (pop -args-))))
+     (or -args- (error ,(concat-strings "operator '"(symbol->string op)"': called with zero arguments")))
+     (let ((value (pop -args-)))
        (while -args-
-         (set value (,op value (unbox <long> (pop -args-)))))
-       (box <long> value))))
+         (set value (,helper value (pop -args-))))
+       value)))
 
-(define-bitwise-operator bitwise-and)
-(define-bitwise-operator bitwise-or)
-(define-bitwise-operator bitwise-xor)
+(define-bitwise-operator bitwise-and %bitand)
+(define-bitwise-operator bitwise-or %bitor)
+(define-bitwise-operator bitwise-xor %bitxor)
 
-(define-vm-function (bitwise-not ()) ((value <long>))
-  (box <long> (bitwise-not value)))
+(define-vm-function (bitwise-not ()) _
+  (or -args- (error "operator 'bitwise-not': called with zero arguments"))
+  (let ((value (pop -args-)))
+    (cond
+      ((is <i64> value) (%i64-not value))
+      ((is <i32> value) (%i32-not value))
+      (else (box <long> (bitwise-not (unbox <long> value)))))))
 
-(define-vm-function (bitwise-shift ()) ((value <long>) (shift <long>))
-  (box <long> (bitwise-shift value shift)))
+(define-vm-function (bitwise-shift ()) ((value _) (shift <long>))
+  (cond
+    ((is <i64> value) (%i64-arithmetic-shift value shift))
+    ((is <i32> value) (%i32-arithmetic-shift value shift))
+    (else (box <long> (bitwise-shift (unbox <long> value) shift)))))
 
-(define-form define-relation (op)
+(define-form define-relation (op helper)
   `(define-vm-function (,op ()) _
-     (unless (pair? -args-)
+     (unless -args-
        (return symbol/true))
-     (let ((current	(unbox <long> (pop -args-)))
+     (let ((current (pop -args-))
            next)
-       (while (pair? -args-)
-         ;; TODO this could use (set current (unbox <long> (pop
-         ;; -args-))) but that heavily relies on the specifics of
-         ;; compiler semantics (and doesn't work currently)
-         (let ((next (unbox <long> (pop -args-))))
-           (unless (,op current next)
+       (while -args-
+         (let ((next (pop -args-)))
+           (unless (,helper current next)
              (return false))
            (set current next)))
        symbol/true)))
 
-(define-relation <)
-(define-relation <=)
-(define-relation >=)
-(define-relation >)
+(define-relation < %lt)
+(define-relation <= %le)
+(define-relation >= %ge)
+(define-relation > %gt)
 
-;; FIXME restore arity check
 (define-vm-function (= ()) _
   (let* ((lhs  (get/head -args-))
          (rhs  (get/head (get/tail -args-))))
-    (typecase lhs
-      (<long>		(and (long? rhs)
-                             (= (unbox <long> lhs)
-                                (unbox <long> rhs))
-                             symbol/true))
-      (<string>		(and (string? rhs)
-                             (= 0 (string-compare lhs rhs))
-                             symbol/true))
-      (<cell>	(and (is <cell> rhs)
-                             (= (unbox <cell> lhs)
-                                (unbox <cell> rhs))))
-      (else		(and (= lhs rhs)
-                             symbol/true)))))
+    (cond
+      ((is <i64> lhs) (if (and (%numeric? rhs) (%i64-= lhs (%to-i64 rhs))) symbol/true ()))
+      ((is <i64> rhs) (if (and (%numeric? lhs) (%i64-= (%to-i64 lhs) rhs)) symbol/true ()))
+      ((is <i32> lhs) (if (and (%numeric? rhs) (%i32-= lhs (%to-i32 rhs))) symbol/true ()))
+      ((is <i32> rhs) (if (and (%numeric? lhs) (%i32-= (%to-i32 lhs) rhs)) symbol/true ()))
+      ((is <long> lhs) (if (and (long? rhs) (= (unbox <long> lhs) (unbox <long> rhs))) symbol/true ()))
+      ((is <string> lhs) (if (and (string? rhs) (= 0 (string-compare lhs rhs))) symbol/true ()))
+      ((is <cell> lhs) (if (and (is <cell> rhs) (= (unbox <cell> lhs) (unbox <cell> rhs))) symbol/true ()))
+      (else (if (= lhs rhs) symbol/true ())))))
 
 (define-vm-function (exit ()) ((exit-code <long> 0))
   (when-at-expand (feature profiler)
