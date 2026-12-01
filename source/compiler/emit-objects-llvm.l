@@ -48,7 +48,7 @@
         (print ", %\"<string-h>\"* "name-object))
       (when counter
         (print ", %oop ")
-        (emit/header->payload/in-constants name-object))
+        (emit/object-reference/in-constants name-object))
       (print " }}\n")
       (CONSTANT object-label expr))))
 

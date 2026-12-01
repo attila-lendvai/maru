@@ -464,6 +464,14 @@
 (define-function emit/header->payload/in-constants (input)
   (print "getelementptr (%\"<header>\", %\"<header>\"* "input", i32 1)"))
 
+;; Object literals currently carry a header reference. This is the seam
+;; where the genesis image will switch them to payload references.
+(define-function emit/object-reference (dest reference)
+  (emit/header->payload dest reference))
+
+(define-function emit/object-reference/in-constants (reference)
+  (emit/header->payload/in-constants reference))
+
 (define-instruction INLINE	()
   ((string)			(print $1))
   ((pair)			(apply print $1)))
@@ -508,16 +516,16 @@
   ((STACK-CELL _)		(println "	"$reg1" = load %oop, %oop* "$1))
   ((GLOBAL _)			(println "	"$reg1" = load %oop, %oop* "$1))
   ((GLOBAL string)		(if (feature emit-with-object-headers)
-                                    (emit/header->payload $reg1 $1)
+                                    (emit/object-reference $reg1 $1)
                                   (println "	"$reg1" = load %oop, %oop* "$1)))
   ((GLOBAL expr)		(if (feature redefinable-functions-in-target)
                                     (println "	"$reg1" = load %oop, %oop* "$1) ; this could be a call-next-method
                                   (if (feature emit-with-object-headers)
-                                      (emit/header->payload $reg1 $1)
+                                      (emit/object-reference $reg1 $1)
                                     (println "	"$reg1" = getelementptr %oop, %oop* "$1", %word 0"))))
   ;; literals: closures, strings
   ((CONSTANT _)			(if (feature emit-with-object-headers)
-                                    (emit/header->payload $reg1 $1)
+                                    (emit/object-reference $reg1 $1)
                                   ;; just an alias to set the output value
                                   (println "	"$reg1" = bitcast ptr "$1" to %oop")))
   ((GLOBAL C-function)		(print "	"$reg1" = bitcast ")
@@ -1283,7 +1291,7 @@
     (when (feature redefinable-functions-in-target)
       ;; TODO? this here is an (emit DEFINE (GLOBAL ...) ...) inlined
       (print (GLOBAL name)" = global %oop ")
-      (emit/header->payload/in-constants object-label))))
+      (emit/object-reference/in-constants object-label))))
 
 ;; this, and the whole emit-object business is kinda KLUDGEy
 (define-function compile-array (self -c-)
@@ -1309,7 +1317,7 @@
         (if first? (set first? false) (print ", "))
         (print "%oop ")
         (if el
-            (emit/header->payload/in-constants el)
+            (emit/object-reference/in-constants el)
           (print "null")))
       (println "]"))))
 
