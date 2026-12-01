@@ -42,11 +42,20 @@
 
 (eval-in-slave `(set (feature genesis) ,genesis-host?))
 
-;; Build and validate the host-side genesis before the compiler starts.
-;; Both stage-0 and the later stages load it, so its type registration
-;; is identical everywhere.
+;; Build and validate the genesis before the compiler starts: the host
+;; half creates the genesis env and the shims, then the target half runs
+;; in that env. Both stage-0 and the later stages load it, so its type
+;; registration is identical everywhere.
 (when genesis-host?
-  (load "source/compiler/genesis.l"))
+  (load "source/compiler/genesis-host.l"))
+
+(when-at-expand genesis-host?
+  ;; genesis.l runs in the genesis env, so its LOAD goes through the
+  ;; genesis env's shim, which does not record into the host's
+  ;; *load-history*. Record it here, or a changed genesis.l would not
+  ;; trigger a rebuild.
+  (eval-in-genesis '(load "source/compiler/genesis.l"))
+  (set *load-history* (cons "source/compiler/genesis.l" *load-history*)))
 
 ;; The normalized target/arch values each backend can emit for. A new
 ;; arch in setup-target.l must be paired with the backends implementing
