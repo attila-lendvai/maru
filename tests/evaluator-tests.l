@@ -442,6 +442,31 @@
       (test-assert (= 42 (memory-block/at x (- limit 1))))
       )))
 
+(when-at-expand (defined? 'i64-at)
+
+  (define-test i32-at/roundtrip ()
+    (let ((x (memory-block 200)))
+      (set-i32-at x 0 0x11223344)
+      (set-i32-at x 4 0x55667788)
+      (test-assert (= 0x11223344 (cell->long (i32->i64 (i32-at x 0)))))
+      (test-assert (= 0x55667788 (cell->long (i32->i64 (i32-at x 4)))))))
+
+  (define-test i64-at/roundtrip ()
+    (let ((x (memory-block 200)))
+      (set-i64-at x 0 0x1122334455667788)
+      (test-assert (= 0x1122334455667788
+                      (cell->long (<i64>-lo (i64-at x 0)))))))
+
+  (define-test i32-at/sign-extend ()
+    (let ((x (memory-block 4)))
+      (set-i32-at x 0 0x80000000)
+      (test-assert (= -2147483648
+                      (cell->long (i32->i64 (i32-at x 0)))))))
+
+  (define-test cell/type-ids ()
+    (test-assert (= 21 (<type>-id <i32>)))
+    (test-assert (= 22 (<type>-id <i64>)))))
+
 (define-function many-args (x1 x2 x3 x4 x5 x6 x7 x8 x9 x10 x11 x12 x13 x14 x15 x16)
   (+ x1 x10 x16))
 

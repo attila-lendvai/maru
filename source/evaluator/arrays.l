@@ -144,6 +144,54 @@
                (<long>		value)
                (else (error "set-cell-at called with an unexpected type: "(type-of value))))))))
 
+;; Width-explicit cell access for the genesis builder.  The 64-bit host
+;; carries both widths in one host cell; the i32 accessors compose and
+;; split bytes so that they never clobber the neighbouring cell.
+(when-at-expand (= 64 +word-size-in-bits+)
+
+(define-vm-function (i32-at ()) ((array <memory-block>) (byteindex <long>))
+  (let ((value 0)
+        (i 0))
+    (while (< i 4)
+      (set value (bitwise-or value
+                             (bitwise-shift (memory-block/at array (+ byteindex i))
+                                            (* i 8))))
+      (incr i))
+    (box <i32> value)))
+
+(define-vm-function (set-i32-at ()) ((array <memory-block>) (byteindex <long>) value)
+  (let ((raw (typecase value
+               (<long>	(unbox <long> value))
+               (<i32>	(unbox <i32> value))
+               (else	(error "set-i32-at: don't know how to handle value: "value)))))
+    ;; ensure capacity
+    (set (memory-block/at array (+ byteindex 3)) 0)
+    (let ((i 0))
+      (while (< i 4)
+        (set (memory-block/at array (+ byteindex i))
+             (bitwise-and (bitwise-shift raw (- (* i 8))) 0xff))
+        (incr i)))
+    value))
+
+(define-vm-function (i64-at ()) ((array <memory-block>) (byteindex <long>))
+  (box <i64> (cell-at (<memory-block>-elements array) byteindex)))
+
+(define-vm-function (set-i64-at ()) ((array <memory-block>) (byteindex <long>) value)
+  ;; ensure capacity
+  (set (memory-block/at array (+ byteindex 7)) 0)
+  (typecase value
+    (<long>
+     (set (cell-at (<memory-block>-elements array) byteindex)
+          (unbox <long> value)))
+    (<i64>
+     (set (cell-at (<memory-block>-elements array) byteindex)
+          (unbox <i64> value)))
+    (else
+     (error "set-i64-at: don't know how to handle value: "value)))
+  value)
+
+) ; (= 64 +word-size-in-bits+)
+
 (define-function memory-block/ensure-capacity/cell (array cell-index)
   (set (memory-block/at array (- (* (+ cell-index 1) +word-size-in-bytes+)
                                 1))

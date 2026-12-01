@@ -259,6 +259,21 @@
 (define-vm-function long->cell ((value <long>))
   (box <cell> value))
 
+;; Conversions for the genesis builder's raw target cells.  A <cell> is
+;; a distinct type on this host, so the accessors return <cell> rather
+;; than <i32>: genesis/cell->host passes the result to cell->long.
+(define-function %i32-sign-extend (value)
+  (bitwise-shift (bitwise-shift value 32) -32))
+
+(define-vm-function (<i64>-lo ()) ((value <i64>))
+  (box <cell> (unbox <i64> value)))
+
+(define-vm-function (<i64>-hi ()) ((value <i64>))
+  (error "<i64>-hi: a 64-bit host has no high half"))
+
+(define-vm-function (i32->i64 ()) ((value <i32>))
+  (box <cell> (%i32-sign-extend (unbox <i32> value))))
+
 ;; (define-vm-function (copy-oops ()) (from to (wordcount <long>))
 ;;   (error "copy-oops: who called me in interpreted code?! TODO i need proper bounds checking added.")
 ;;   (copy-oops from to wordcount))

@@ -517,6 +517,12 @@
 ;; stored in the maru heap.
 (define-boxed-word <cell>)
 
+;; Fixed-width bit patterns for the genesis builder's raw cells.  The
+;; 64-bit host carries each in one cell; the 32-bit two-cell <i64> is
+;; not backported.
+(define-boxed-word <i32>)
+(define-boxed-word <i64>)
+
 ;; TODO why are some of these here, and some are vm-functions? unify one way or another!
 (define-function long?		(obj)	(= <long>	(type-of obj)))
 (define-function expr?		(obj)	(= <expr>	(type-of obj)))
