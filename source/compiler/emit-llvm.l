@@ -1292,32 +1292,36 @@
       (emit/object-reference/in-constants object-label))))
 
 ;; this, and the whole emit-object business is kinda KLUDGEy
+(define-function compile-array-element (obj -c-)
+  (typecase obj
+    (<long>		(compile-object obj -c-))
+    (<expr>		(compile-expr   obj () -c-))
+    ((if-at-expand evolving? <undefined> <nil>)	(compile-object obj -c-))
+    (else (error "compile-array: don't know how to compile: "obj))))
+
 (define-function compile-array (self -c-)
   (let ((compiled (array (array-length self))))
     (for (i 0 (array-length self))
-      (let ((obj (array-at self i)))
-        (set (array-at compiled i)
-             (typecase obj
-               (<long>		(compile-object obj -c-))
-               (<expr>		(compile-expr   obj () -c-))
-               ((if-at-expand evolving? <undefined> <nil>)	(compile-object obj -c-))
-               (else (error "compile-array: don't know how to compile: "obj))))))
+      (set (array-at compiled i)
+           (compile-array-element (array-at self i) -c-)))
     compiled))
+
+(define-function emit/array-constant (name compiled)
+  (let ((first? true))
+    (print (GLOBAL name)" = private unnamed_addr constant ["(array-length compiled)" x %oop] [")
+    (array-do el compiled
+      (if first? (set first? false) (print ", "))
+      (print "%oop ")
+      (if el
+          (emit/object-reference/in-constants el)
+        (print "null")))
+    (println "]")))
 
 ;; kinda KLUDGE
 ;; this is used when emitting the literal dispatch tables of <selectors>
 ;; FIXME merge this somehow into the compile-object protocol?
 (define-method compile-definition <array> (name -c-)
-  (let ((compiled	(compile-array self -c-)))
-    (let ((first? true))
-      (print (GLOBAL name)" = private unnamed_addr constant ["(array-length compiled)" x %oop] [")
-      (array-do el compiled
-        (if first? (set first? false) (print ", "))
-        (print "%oop ")
-        (if el
-            (emit/object-reference/in-constants el)
-          (print "null")))
-      (println "]"))))
+  (emit/array-constant name (compile-array self -c-)))
 
 (define-method emit-prelude <llvm-compiler> ()
   (let (;;(target-triplet		(slave-value +target-triplet+))
