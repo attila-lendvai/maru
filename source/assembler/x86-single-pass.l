@@ -29,7 +29,7 @@
             (buffer	(memory-block 4096))
             (%name	name)
             ;; TODO for a working address-of upper function we either need
-            ;; full-cell <long>, or more generally use <lower-cell> and
+            ;; full-cell <long>, or more generally use <cell> and
             ;; introduce arithmetic for that in the interpreter. for
             ;; now we just settle for generating position independent
             ;; code for any JIT-like scenario, and when we output ELF
@@ -370,7 +370,7 @@
      (_W (bitwise-and 0xffff (bitwise-shift value -16))))
     (<label>	(emit-label value _L 4 ()))
     (<symbol>	(_L (%ensure-label value)))
-    ;; (<lower-cell> TODO) needed to support 32 bit mode
+    ;; (<cell> TODO) needed to support 32 bit mode
     (else	(error "_L: called with unexpected value: "value", type: "(type-of value)))))
 
 (define-function _Q (value)
@@ -379,8 +379,8 @@
     (<long>
      (_L (bitwise-and 0xffffffff value))
      (_L (bitwise-and 0xffffffff (bitwise-shift value -32))))
-    (<lower-cell>
-     ;; (print-all *debug-output* "_Q is storing a <lower-cell>: "value
+    (<cell>
+     ;; (print-all *debug-output* "_Q is storing a <cell>: "value
      ;;            ", at position: "(<assembler>-paddress *assembler*)"\n")
      (let ((segment (current-segment)))
        (set (memory-block/at (<segment>-buffer segment)

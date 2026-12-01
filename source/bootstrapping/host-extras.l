@@ -47,21 +47,21 @@
     ;; PUNT: we ignore the supplied separator
     (%print-list stream lst false)))
 
-(define-function lower-cell->long (value)
-  (error "lower-cell->long stub called"))
+(define-function cell->long (value)
+  (error "cell->long stub called"))
 
-(define-function long->lower-cell (value)
-  (error "long->lower-cell stub called"))
+(define-function long->cell (value)
+  (error "long->cell stub called"))
 
 ;; slave-extras.l is too late
 (eval-in-slave
  '(let ()
-   (define lower-cell->long
+   (define cell->long
     (lambda (value)
-      (warn "lower-cell->long stub called")
+      (warn "cell->long stub called")
       (exit -1)))
 
-   (define long->lower-cell
+   (define long->cell
     (lambda (value)
-      (warn "long->lower-cell stub called")
+      (warn "long->cell stub called")
       (exit -1)))))

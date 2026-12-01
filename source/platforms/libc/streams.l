@@ -8,13 +8,13 @@
 
 (define-vm-function file-open ((path <string>) (mode <string>))
   (awhen (libc/fopen (string->C-string path) (string->C-string mode))
-    (box <lower-cell> it)))
+    (box <cell> it)))
 
-(define-vm-function file-close ((handle <lower-cell>))
+(define-vm-function file-close ((handle <cell>))
   (to-upper-boolean
    (= 0 (libc/fclose handle))))
 
-(define-vm-function file-read-byte ((stream <lower-cell>))
+(define-vm-function file-read-byte ((stream <cell>))
   (let ((c (libc/fgetc stream)))
     (if (= libc/EOF c)
         ;; TODO use false here. it should be 0, which should be the
@@ -22,11 +22,11 @@
         ()
       (box <long> c))))
 
-(define-vm-function file-write-byte ((char <long>) (stream <lower-cell>))
+(define-vm-function file-write-byte ((char <long>) (stream <cell>))
   (to-upper-boolean
    (not (= libc/EOF (libc/fputc char stream)))))
 
-;; (define-vm-function file-flush ((stream <lower-cell>))
+;; (define-vm-function file-flush ((stream <cell>))
 ;;   (unless (= 0 (libc/fflush stream))
 ;;     (error "file-flush: libc/fflush returned an error")))
 
@@ -36,7 +36,7 @@
 
 (define-record <libc-stream> <stream> (handle))
 
-(define-vm-function file-stream ((handle <lower-cell>))
+(define-vm-function file-stream ((handle <cell>))
   (make/opaque <libc-stream>
     (handle	handle)))
 

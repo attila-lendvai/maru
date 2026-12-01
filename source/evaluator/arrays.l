@@ -110,11 +110,11 @@
      ;; TODO add error reporting? this only writes out the lowest
      ;; byte of the value.
      (set (memory-block/at array idx) (unbox <long> value)))
-    (<lower-cell>
+    (<cell>
      ;; ensure the array has enough capacity
      (set (memory-block/at array (+ idx +word-size-in-bytes+)) 0)
      (set (cell-at (<memory-block>-elements array) idx)
-          (unbox <lower-cell> value)))
+          (unbox <cell> value)))
     (else
      (error "set-memory-block/at doesn't know how to handle value: "value)))
   value)
@@ -133,13 +133,13 @@
 
   (define-vm-function (cell-at ()) (base (byteindex <long>))
     (with-bounds-checking
-        (box <lower-cell> (cell-at base byteindex))))
+        (box <cell> (cell-at base byteindex))))
 
   (define-vm-function (set-cell-at ()) (base (byteindex <long>) value)
     (with-bounds-checking
         (set (cell-at base byteindex)
              (typecase value
-               (<lower-cell>	(unbox <lower-cell> value))
+               (<cell>	(unbox <cell> value))
                ;; FIXME should it allow <long> at all?
                (<long>		value)
                (else (error "set-cell-at called with an unexpected type: "(type-of value))))))))

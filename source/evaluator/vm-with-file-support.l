@@ -37,7 +37,7 @@
   ;; This won't work as-is now that we have a linux platform where
   ;; there's no fscanf and the streams are not of type <libc-stream>...
   ;; (unless interactive?
-  ;;   (let ((libc-handle (unbox <lower-cell> (<libc-stream>-handle input))))
+  ;;   (let ((libc-handle (unbox <cell> (<libc-stream>-handle input))))
   ;;     (libc/fscanf libc-handle "#!%*[^\x0a\x0d]"))) ; drop the possible #!./eval first line of the file
   (gc/let* (res)
     (while (let ()
@@ -59,7 +59,7 @@
   (let ((var		(first args))
         (file-name	(second args)))
     ;; file-open is a vm-function, we need to unbox its return value
-    `(let ((__file-handle	(unbox <lower-cell> (file-open-or-die ,file-name "r"))))
+    `(let ((__file-handle	(unbox <cell> (file-open-or-die ,file-name "r"))))
        (gc/let* ((,var		(file-stream __file-handle)))
          (let ((__result	,@body))
            (file-close __file-handle)

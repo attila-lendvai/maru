@@ -195,9 +195,9 @@
       (<string>		(and (string? rhs)
                              (= 0 (string-compare lhs rhs))
                              symbol/true))
-      (<lower-cell>	(and (is <lower-cell> rhs)
-                             (= (unbox <lower-cell> lhs)
-                                (unbox <lower-cell> rhs))))
+      (<cell>	(and (is <cell> rhs)
+                             (= (unbox <cell> lhs)
+                                (unbox <cell> rhs))))
       (else		(and (= lhs rhs)
                              symbol/true)))))
 
@@ -225,7 +225,7 @@
   (set (<pair>-tail pair) value))
 
 ;; TODO change this to a with-forms with-range-check, and
-;; then implement the setter so that it unboxes <lower-cell> values.
+;; then implement the setter so that it unboxes <cell> values.
 ;; probably the getter should also box its return value into it.
 ;; FIXME is this oop-at or a raw cell-at? rename/cleanup
 (with-forms
@@ -249,15 +249,15 @@
     (with-bounds-checking
       (set (oop-at base cellindex) value))))
 
-(define-vm-function lower-cell->long ((value <lower-cell>))
+(define-vm-function cell->long ((value <cell>))
   ;; this is potentially a lossy conversion, depending on the chosen
   ;; representation of <long>. when <long> is a tagged immediate, then
   ;; this loses some bits of precision from the high end, typically
   ;; just one bit, though.
   (box <long> value))
 
-(define-vm-function long->lower-cell ((value <long>))
-  (box <lower-cell> value))
+(define-vm-function long->cell ((value <long>))
+  (box <cell> value))
 
 ;; (define-vm-function (copy-oops ()) (from to (wordcount <long>))
 ;;   (error "copy-oops: who called me in interpreted code?! TODO i need proper bounds checking added.")

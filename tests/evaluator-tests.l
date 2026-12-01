@@ -427,9 +427,9 @@
     (let ((x (memory-block 200)))
       (set (cell-at x 0) 0x1122334455667788)
       (set (cell-at x 8) 0)
-      (test-assert (= (cell-at x 0) (long->lower-cell 0x1122334455667788)))
-      (test-assert (= (cell-at x 1) (long->lower-cell 0x0011223344556677)))
-      (test-assert (= (cell-at x 2) (long->lower-cell 0x0000112233445566)))
+      (test-assert (= (cell-at x 0) (long->cell 0x1122334455667788)))
+      (test-assert (= (cell-at x 1) (long->cell 0x0011223344556677)))
+      (test-assert (= (cell-at x 2) (long->cell 0x0000112233445566)))
       ))
 
   (define-test memory-block/2 ()

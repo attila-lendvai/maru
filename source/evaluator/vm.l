@@ -58,7 +58,7 @@
  (define *vm-function-type-accessors*
      '((<long>			(long?)				(unbox <long>))
        (<string>		(string?))
-       (<lower-cell>		(is <lower-cell>)		(unbox <lower-cell>))
+       (<cell>		(is <cell>)		(unbox <cell>))
        (<symbol>		(symbol?))
        (<pair>			(pair?))
        (<array>			(array?)))))

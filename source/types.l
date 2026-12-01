@@ -515,7 +515,7 @@
 
 ;; a word/cell/pointer in the lower realm, boxed, so that it can be
 ;; stored in the maru heap.
-(define-boxed-word <lower-cell>)
+(define-boxed-word <cell>)
 
 ;; TODO why are some of these here, and some are vm-functions? unify one way or another!
 (define-function long?		(obj)	(= <long>	(type-of obj)))
