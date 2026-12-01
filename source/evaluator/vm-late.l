@@ -133,8 +133,8 @@
 
         (capture-well-known-globals))
 
-    ;; TODO evolving? delete this whole branch once all configs go
-    ;; through the genesis.
+    ;; TODO genesis: delete this whole branch once llvm and 32-bit
+    ;; hosts go through the genesis.
     (gc/push-root (address-of *globals*))
     (gc/push-root (address-of var/*symbols*))
     (gc/push-root (address-of var/*maru*))

@@ -35,17 +35,17 @@
 
 ;; Does the image carry the heap's own chunks (the trailing free chunk,
 ;; and the root vector)? The ELF writers do. The LLVM backend still
-;; starts from a zeroed global and stage-0 emits the zeroed seed, so both
-;; stamp their first free chunk at startup.
-(eval-in-slave `(set (feature genesis)
-                     ,(and (not evolving?)
-                           (not (= *compiler-backend* "llvm")))))
+;; starts from a zeroed global, so it stamps its first free chunk at
+;; startup. A 32-bit host keeps using the seed as well.
+(define genesis-host? (and (= 64 lower/cell-size/bits)
+                           (not (= *compiler-backend* "llvm"))))
+
+(eval-in-slave `(set (feature genesis) ,genesis-host?))
 
 ;; Build and validate the host-side genesis before the compiler starts.
-;; Stage-0 still runs on the previous stage's binary, which predates
-;; the boxed-word arithmetic. The genesis builder is loaded in both
-;; later stages so that its type registration is identical there.
-(unless evolving?
+;; Both stage-0 and the later stages load it, so its type registration
+;; is identical everywhere.
+(when genesis-host?
   (load "source/compiler/genesis.l"))
 
 ;; The normalized target/arch values each backend can emit for. A new

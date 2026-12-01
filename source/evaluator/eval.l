@@ -22,7 +22,7 @@
 
 ;; cache some symbols into the symbol/foo global variables. the genesis
 ;; build defines them to literal symbols; the other builds still need the
-;; runtime cache (there is no genesis while evolving? and on llvm).
+;; runtime cache (there is no genesis on llvm or a 32-bit host).
 (define-form define-symbol-cache symbols
   (if (feature genesis)
       `(let ()
@@ -31,9 +31,8 @@
                      (quote ,(if (symbol? name) name (string->symbol name)))))
                 symbols)
          (define-function initialize-symbol-cache () ()))
-    ;; The runtime cache: no genesis while evolving? and on llvm, hence no
-    ;; literal symbols. Collapse this when the next evolutionary stage
-    ;; opens.
+    ;; The runtime cache: no genesis on llvm or a 32-bit host, hence no
+    ;; literal symbols. Collapse this when those configs get a genesis.
     `(let ()
        ,@(map (lambda (name)
                 `(define ,(concat-symbol 'symbol/ name)))

@@ -642,7 +642,7 @@
   (list-do name '(code ro-data data genesis) ; bss segment needs no storage
     (write-segment-to-stream name stream)))
 
-(when-at-expand (not evolving?)
+(when-at-expand (feature genesis)
 
   ;; The object labels the emitter must place at a payload: (offset .
   ;; label). Code-referenced string and symbol literals and function
@@ -877,7 +877,7 @@
     ;; the definitions can reference them.
     (with-current-segment 'genesis
       (label! 'heap-image-start)
-      (if-at-expand (not evolving?)
+      (if-at-expand (feature genesis)
           (let ()
             ;; the static space is defined by emit-genesis, after the
             ;; definitions are compiled, but their addresses are
@@ -921,7 +921,7 @@
     (with-current-segment 'bss
       (label! 'read-only-space-end))
 
-    (when-at-expand (not evolving?)
+    (when-at-expand (feature genesis)
       (with-current-segment 'genesis
         (emit-genesis -c-)))
 

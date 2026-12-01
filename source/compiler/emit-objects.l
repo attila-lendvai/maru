@@ -38,7 +38,7 @@
 
 ;;; The assembler is not loaded when genesis.l is compiled, so the
 ;;; label plumbing lives here, in the ELF backend.
-(when-at-expand (not evolving?)
+(when-at-expand (feature genesis)
 
 (define-function genesis/string-literal (str)
   (let* ((oop   (genesis/string str))
@@ -46,13 +46,13 @@
     (genesis/register-label (<genesis-oop>-offset oop) label)
     label))
 
-) ; evolving?
+) ; feature genesis
 
 (let* ((type		(slave-value <lower/function>))
        (type-id		(slave-value (<type>-slave-id <lower/function>)))
        (emit-name?	(feature track-expr-names))
        (profiler?	(feature profiler)))
-  (if-at-expand (not evolving?)
+  (if-at-expand (feature genesis)
       (define-function emit-object/<lower/function> (name entry-label -c-)
         (let* ((obj-label (if name (label name) (label)))
                (name-offset (if (and name (feature track-expr-names))
@@ -121,7 +121,7 @@
 (let ((type-id (slave-value (<type>-slave-id <string>)))
       (counter 0))
   (define-method compile-object <string> (-c-)
-    (if-at-expand (not evolving?)
+    (if-at-expand (feature genesis)
         (GLOBAL-ADDR (genesis/string-literal self))
       (let ()
         (emit-comment 3 "emitting string object: "self)
