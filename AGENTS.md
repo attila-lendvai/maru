@@ -188,6 +188,13 @@ byte-identical to eval2) implicitly; no separate step needed.
   bootstrap and false in the target's own builds. It also serves as a
   grep target to clean up in the next evolutionary stage.
 
+- When a new feature cannot be used in every build yet, do not leave the
+  old code in place unsplit: split the code and dispatch on the condition
+  that gates the feature (`evolving?`, `(feature genesis)`, ...). If a
+  split is not sensible, leave a comment containing the word `evolving?`
+  at the retained code, so the next evolutionary stage's cleanup grep
+  finds it.
+
 - Register names: `RAX`, `RBX`, `RCX`, `RDX`, `R8`–`R15`, `ESP`, `EAX`, `AL`, etc.
 
 - aarch64 register names: `X0`–`X30`, `W0`–`W30`, `SP`, `XZR`/`WZR`; the sf bit of data processing instructions comes from register width (`sf-check`)
