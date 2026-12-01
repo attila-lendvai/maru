@@ -116,14 +116,9 @@
 
         (debug (platform/diag-print "*globals* set from genesis\n"))
 
-        ;; TODO extend the compiler to emit symbol literals into the
-        ;; genesis and then simplify this.
-
-        ;; we have to look up *symbols* by string= because we can't use
-        ;; intern until we have a reference to the *symbols* vector.
-        (set var/*symbols* (%env-do-reverse (<env>-parent *globals*) ; we want the *maru* env, not maru-user
-                                            (and (string= "*symbols*" (symbol->string (<variable>-name -variable-)))
-                                                 -variable-)))
+        ;; a literal symbol needs no interning, so the shipped table is
+        ;; reachable by name
+        (set var/*symbols* (defined? '*symbols* (<env>-parent *globals*))) ; we want the *maru* env, not maru-user
         (assert (and var/*symbols* *symbols*))
 
         ;; string->symbol, aka intern is available from here
@@ -131,7 +126,7 @@
         (initialize-symbol-cache)
         (debug (platform/diag-print "initialized symbol cache\n"))
 
-        (set var/*maru* (defined? (string->symbol "*maru*") *globals*))
+        (set var/*maru* (defined? '*maru* *globals*))
         (populate-env-with-maru-primitives *maru*)
 
         (debug (platform/diag-print "*maru* populated\n"))
