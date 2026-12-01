@@ -298,11 +298,11 @@
         ((= type <expr>)
          (apply/expr fun arguments ctx))
 
-        ((= type <target-function>)
-         (let* ((code	(unbox <lower-cell> (<target-function>-program-code fun)))
+        ((= type <lower/function>)
+         (let* ((code	(unbox <cell> (<lower/function>-program-code fun)))
                 (result	(code arguments ctx)))
            (safety 3 (or (gc/valid-maru-value? result)
-                         (error "<target-function> "fun" returned with something unboxed")))
+                         (error "<lower/function> "fun" returned with something unboxed")))
            result))
 
         (else
@@ -737,8 +737,8 @@
           ((= callee-type <expr>)
            (incr-boxed (<expr>-profiler-counter callee)))
 
-          ((= callee-type <target-function>)
-           (incr-boxed (<target-function>-profiler-counter callee)))))))
+          ((= callee-type <lower/function>)
+           (incr-boxed (<lower/function>-profiler-counter callee)))))))
 
   (define-function profiler/take-sample (_)
     (debug-print "profiler is taking a sample")
@@ -767,8 +767,8 @@
                 ((= type <expr>)
                  (set counter (unbox <long> (<expr>-profiler-counter obj)))
                  (set name (<expr>-name obj)))
-                ;; ((= type <target-function>)
-                ;;  (set name (<target-function>-name obj)))
+                ;; ((= type <lower/function>)
+                ;;  (set name (<lower/function>-name obj)))
                 )
               (when counter
                 (if (< 0 counter)

@@ -8,11 +8,11 @@
 (load "source/evaluator/vm-functions.l")
 
 (define-function %instantiate-vm-function (env name imp fixed?)
-  ;; NOTE <target-function> is an opaque object, but it's ok to use
+  ;; NOTE <lower/function> is an opaque object, but it's ok to use
   ;; <symbols>'s as their name because they are held as gc roots by
   ;; the *symbols* array.
   (debug (platform/diag-print "%instantiate-vm-function "(pointer imp)"\n"))
-  (gc/let* ((boxed-imp (box <lower-cell> imp))
+  (gc/let* ((boxed-imp (box <cell> imp))
             (tmp (vm-function boxed-imp name)))
     (when fixed?
       (set tmp (fixed tmp)))

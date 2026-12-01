@@ -30,7 +30,7 @@
             (buffer	(memory-block 4096))
             (%name	name)
             ;; TODO for a working address-of upper function we either need
-            ;; full-cell <long>, or more generally use <lower-cell> and
+            ;; full-cell <long>, or more generally use <cell> and
             ;; introduce arithmetic for that in the interpreter. for
             ;; now we just settle for generating position independent
             ;; code for any JIT-like scenario, and when we output ELF

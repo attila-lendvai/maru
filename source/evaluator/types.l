@@ -74,7 +74,7 @@
       ((is <array> payload)
        ;; NOTE avoid ARRAY-AT: this file is compiled before the array
        ;; vm-functions exist in the target, so a call would resolve to
-       ;; the host's <target-function> and fail to compile.
+       ;; the host's <lower/function> and fail to compile.
        (let ((elements	(<array>-elements payload))
              (index	0))
          (while (< index cell-count)

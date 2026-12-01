@@ -40,17 +40,6 @@
 ;;; label plumbing lives here, in the ELF backend.
 (when-at-expand (not evolving?)
 
-(define-function genesis/target-function (name entry-label label)
-  (let* ((name-offset (if (and name (feature track-expr-names))
-                          (<genesis-oop>-offset
-                           (genesis/string (symbol->string name)))
-                        0))
-         (offset (genesis/cell->host
-                  (eval-in-genesis `(genesis/new-target-function ,name-offset)))))
-    (genesis/register-code-pointer offset entry-label)
-    (genesis/register-label offset label)
-    label))
-
 (define-function genesis/string-literal (str)
   (let* ((oop   (genesis/string str))
          (label (label)))
@@ -59,15 +48,23 @@
 
 ) ; evolving?
 
-(let* ((type		(slave-value <target-function>))
-       (type-id		(slave-value (<type>-slave-id <target-function>)))
+(let* ((type		(slave-value <lower/function>))
+       (type-id		(slave-value (<type>-slave-id <lower/function>)))
        (emit-name?	(feature track-expr-names))
        (profiler?	(feature profiler)))
   (if-at-expand (not evolving?)
-      (define-function emit-object/<target-function> (name entry-label -c-)
-        (genesis/target-function name entry-label
-                                 (if name (label name) (label))))
-    (define-function emit-object/<target-function> (name entry-label -c-)
+      (define-function emit-object/<lower/function> (name entry-label -c-)
+        (let* ((obj-label (if name (label name) (label)))
+               (name-offset (if (and name (feature track-expr-names))
+                                (<genesis-oop>-offset
+                                 (genesis/string (symbol->string name)))
+                              0))
+               (offset (genesis/cell->host
+                        (eval-in-genesis `(genesis/function ,name-offset)))))
+          (genesis/register-code-pointer offset entry-label)
+          (genesis/register-label offset obj-label)
+          obj-label))
+    (define-function emit-object/<lower/function> (name entry-label -c-)
       ;; TODO into data or ro-data? ideally, all literals should go into
       ;; ro-data, but then e.g. the profiler counter will be read-only.
       (let ((name-op	(when emit-name?
@@ -147,4 +144,4 @@
 ;;;
 
 (define-function compiled-expr-wrapper (name entry-point -c-)
-  (emit-object/<target-function> name entry-point -c-))
+  (emit-object/<lower/function> name entry-point -c-))

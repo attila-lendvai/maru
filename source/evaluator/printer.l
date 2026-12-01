@@ -82,12 +82,12 @@
          (do-print stream (<fixed>-function obj) storing?)
          ($put stream ?> ))
 
-        ((= type <target-function>)
+        ((= type <lower/function>)
          (error-if-storing)
          ($put stream ?.)
          ($put-all stream (if-at-expand (feature track-expr-names)
-                              (<target-function>-name obj)
-                            "target-fn")))
+                              (<lower/function>-name obj)
+                            "lower-fn")))
 
         ((= type <variable>)
          (error-if-storing)

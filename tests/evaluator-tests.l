@@ -472,8 +472,8 @@
 (when-at-expand (defined? 'memory-block)
   (define-test memory-block/1 ()
     (let ((value 0x1122334455667788))
-      ;; long - lower-cell conversion roundtrip
-      (test-assert (= (lower-cell->long (long->lower-cell value))
+      ;; long - cell conversion roundtrip
+      (test-assert (= (cell->long (long->cell value))
                       value)))
 
     (let* ((arr	(memory-block 200)))
@@ -489,9 +489,9 @@
         (set (i64-at arr 7) 0))
 
       ;; FIXME this assumes little endian
-      ;; (test-assert (= (cell-at x 0) (long->lower-cell 0x0022334455667788)))
-      ;; (test-assert (= (cell-at x 1) (long->lower-cell 0x0000223344556677)))
-      ;; (test-assert (= (cell-at x 2) (long->lower-cell 0x0000002233445566)))
+      ;; (test-assert (= (cell-at x 0) (long->cell 0x0022334455667788)))
+      ;; (test-assert (= (cell-at x 1) (long->cell 0x0000223344556677)))
+      ;; (test-assert (= (cell-at x 2) (long->cell 0x0000002233445566)))
       ))
 
   (define-test memory-block/2 ()

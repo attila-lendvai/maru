@@ -79,7 +79,7 @@
   (if (feature redefinable-functions-in-target)
       (let ()
         (comp op)
-        (compile-call-to-<target-function> -c-))
+        (compile-call-to-<lower/function> -c-))
     (emit CALL (closure-code-label (<variable>-name op))))
   ())
 
@@ -92,7 +92,7 @@
 ;; this case is handled early in compile-call
 ;; (define-method compile-call-to <pair> (op -c-)
 ;;   (comp op)
-;;   (compile-call-to-<target-function> -c-))
+;;   (compile-call-to-<lower/function> -c-))
 
 (define-method compile-call-to (slave-value <selector>) (op -c-)
   (compile-call-to-global-function op -c-)

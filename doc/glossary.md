@@ -21,6 +21,11 @@
 
  - *upper*/*lower*: the two sides of a *level-shift* operation.
 
+ - *lower/ prefix*: marks a name that belongs to the lower realm:
+   `<lower/function>`, `lower/cell-size/bits`, `lower/$put-all`,
+   `memory-block->lower/function`. Types that have no upper counterpart
+   keep their plain name (`<cell>`, `<header>`).
+
  - *target*: The target realm of the "level-shift" operation. It has
    two important components:
     1. one that provides the execution semantics, and

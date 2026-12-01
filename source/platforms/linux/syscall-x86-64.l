@@ -18,7 +18,7 @@
             (error "LINUX-SYSCALL: unexpected argument type: "(type-of arg)", prints as: "arg)))))
      (SYSCALL))))
 
-;; TODO add a <target-function> for this? or add a macro whose
+;; TODO add a <lower/function> for this? or add a macro whose
 ;; expansion contains a literal x86 asm LINUX-SYSCALL instruction that
 ;; is passed through all the way to emit?
 (define-function compile/syscall (expr -c-)

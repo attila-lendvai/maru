@@ -588,15 +588,15 @@
     (with-bounds-checking
       (set (cell-at base cellindex) value))))
 
-(define-vm-function lower-cell->long ((value <lower-cell>))
+(define-vm-function cell->long ((value <cell>))
   ;; this is potentially a lossy conversion, depending on the chosen
   ;; representation of <long>. when <long> is a tagged immediate, then
   ;; this loses some bits of precision from the high end, typically
   ;; just one bit, though.
   (box <long> value))
 
-(define-vm-function long->lower-cell ((value <long>))
-  (box <lower-cell> value))
+(define-vm-function long->cell ((value <long>))
+  (box <cell> value))
 
 ;;; Target-typed cell accessors for the genesis builder. They preserve
 ;;; the target cell width: <i64>-lo/-hi box into <i32>, i32->i64
@@ -697,14 +697,14 @@
 (define-vm-function lower/$put-all (stream thing)
   ($put-all stream thing))
 
-(define-vm-function pointer->target-function (ptr)
-  (make <target-function>
+(define-vm-function pointer->lower/function (ptr)
+  (make <lower/function>
     (program-code ptr)))
 
 (when-at-expand (= target/arch 'x86-32)
   (define-vm-function call-x86-32-machine-code (fn)
     (debug-print "call-x86-32-machine-code will call "fn)
-    (assert (is <target-function> fn) "call-x86-32-machine-code: cannot call object of type "(type-of fn)", printing as "fn)
+    (assert (is <lower/function> fn) "call-x86-32-machine-code: cannot call object of type "(type-of fn)", printing as "fn)
     (let ((result (box <long> (fn))))
       (debug-print "call-x86-32-machine-code got back the control from "fn)
       result)))
@@ -712,7 +712,7 @@
 (when-at-expand (= target/arch 'x86-64)
   (define-vm-function call-x86-64-machine-code (fn)
     (debug-print "call-x86-64-machine-code will call "fn)
-    (assert (is <target-function> fn) "call-x86-64-machine-code: cannot call object of type "(type-of fn)", printing as "fn)
+    (assert (is <lower/function> fn) "call-x86-64-machine-code: cannot call object of type "(type-of fn)", printing as "fn)
     (let ((result (box <long> (fn))))
       (debug-print "call-x86-64-machine-code got back the control from "fn)
       result)))

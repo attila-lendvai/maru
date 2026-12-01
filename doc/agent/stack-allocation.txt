@@ -55,7 +55,7 @@
    make/heap uses allocate-object/heap. make/opaque remains, pinned on
    allocate-object/opaque/heap, until type kinds can annotate opacity.
    Permanent constructors are pinned (symbols, envs, variables, exprs,
-   forms, fixed functions, target functions, call frames, symbol and
+   forms, fixed functions, lower functions, call frames, symbol and
    call-stack arrays, environment bindings).
    The dynamic allocators are still heap-only; the arena work changes
    only their bodies.

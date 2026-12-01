@@ -107,12 +107,12 @@
     (function fn)))
 
 ;; a vm-function is something that will be made available in the VM we
-;; are implementing. a <target-function> is a heap object that points
+;; are implementing. a <lower/function> is a heap object that points
 ;; to a machine code block in the lower realm; i.e. a fitting
 ;; instrument to represent a vm-function.
 (define-function vm-function (code name)
-  (safety 2 (assert (and (is <lower-cell> code) (is <string> name))))
-  (make/heap <target-function>
+  (safety 2 (assert (and (is <cell> code) (is <string> name))))
+  (make/heap <lower/function>
     (program-code	code)
     (when-at-expand (feature track-expr-names)
       (name		name))

@@ -26,6 +26,11 @@
 ;; assembler and the ELF writers are loaded into the host env.
 (define arithmetic-shift bitwise-shift)
 
+;; The previous stage knows the function object under its old name; the
+;; compiler sources (e.g. the ARM emitters name their comments) are
+;; encoded in the host env.
+(define <lower/function>-name <target-function>-name)
+
 (define i8-at memory-block/at)
 (define set-i8-at set-memory-block/at)
 

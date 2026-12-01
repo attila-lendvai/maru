@@ -41,9 +41,9 @@
 (define eval-in-host (lambda (form)
                        (eval form *host-env*)))
 
-;; a convoluted way to build (assert (is <target-function> load)) without LIST
+;; a convoluted way to build (assert (is <lower/function> load)) without LIST
 ;; TODO is this crucial still? i guess it was a rage-add after debugging something nasty...
-;;(eval-in-host ((lambda args args) 'assert ((lambda args args) 'is '<target-function> load)))
+;;(eval-in-host ((lambda args args) 'assert ((lambda args args) 'is '<lower/function> load)))
 
 (switch-to-host-env)
 

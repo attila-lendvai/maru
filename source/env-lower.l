@@ -2,7 +2,7 @@
 
 (require "source/env-min.l")
 
-;; TODO find the set of necessary primitives and install them as <target-function>
+;; TODO find the set of necessary primitives and install them as <lower/function>
 ;; and then use those primitives to implement here whatever else is needed.
 
 ;; this could be a visitor function using closures, but results in some 5-10% slowdown when used in find-local-variable

@@ -66,7 +66,7 @@
                                              (primitive/print-all -stream- self)))
                                         types)))))
   ;; by default redirect the printing of these types to the do-print primfn of the evaluator.
-  ;; TODO i removed  <target-function> from here; what are the negative consequences?
+  ;; TODO i removed  <lower/function> from here; what are the negative consequences?
   (redirect <nil> <string> <symbol> <long> <array> <variable>))
 
 (with-forms ((redirect (types `(let ()
@@ -83,9 +83,9 @@
 (define-print-method <env>	(print-all -stream- "<env "(or (when-at-expand (feature debug-info) self.name) "?")" Lv"self.level",Off"self.offset",#"(array-length self.bindings)">"))
 (define-print-method <type>	(print-all -stream- "<"(<type>-name self)" "(<type>-id self)">"))
 (define-print-method <pair>	(%print-list -stream- self " " false))
-(define-print-method <lower-cell> (print-all -stream- "0x"(number->string (lower-cell->long self) 16)))
+(define-print-method <cell>	(print-all -stream- "0x"(number->string (cell->long self) 16)))
 (when-at-expand (feature track-expr-names)
-  (define-print-method <target-function> (print-all -stream- "<target-function "self.name">")))
+  (define-print-method <lower/function> (print-all -stream- "<lower/function "self.name">")))
 
 (define-method do-dump <pair> (stream)
   (%print-list stream self " " true))

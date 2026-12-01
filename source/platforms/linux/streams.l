@@ -58,13 +58,13 @@
                         posix/default-file-mode)))
     (when (<= 0 fd)
       (debug (platform/diag-print "file-open will box fd "(long fd)"\n"))
-      (box <lower-cell> fd))))
+      (box <cell> fd))))
 
-(define-vm-function file-close ((fd <lower-cell>))
+(define-vm-function file-close ((fd <cell>))
   (to-upper-boolean
    (= 0 (syscall linux/SYS_close fd))))
 
-(define-vm-function file-read-byte ((fd <lower-cell>))
+(define-vm-function file-read-byte ((fd <cell>))
   (let ((char 0)
         result)
     ;; man 2 read
@@ -79,12 +79,12 @@
       ;;(error "file-read-byte: syscall returned with error")
       ())))
 
-(define-vm-function file-write-byte ((char <long>) (fd <lower-cell>))
+(define-vm-function file-write-byte ((char <long>) (fd <cell>))
   ;; TODO endianness? think this through...
   (to-upper-boolean
    (= 1 (posix/write fd (address-of char) 1))))
 
-;; (define-vm-function file-flush ((fd <lower-cell>))
+;; (define-vm-function file-flush ((fd <cell>))
 ;;   (unless (= 0 (syscall linux/SYS_fsync fd))
 ;;     (error "file-flush: linux/SYS_fsync returned an error")))
 
@@ -115,7 +115,7 @@
   (fd
    peeked-value))
 
-(define-vm-function file-stream ((fd <lower-cell>))
+(define-vm-function file-stream ((fd <cell>))
   ;; when the entire object is an opaque, then we can freely store
   ;; unboxed values in it. not sure if this is ideologically the right
   ;; way, because the upper can get hold of unboxed values using the

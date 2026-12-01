@@ -40,7 +40,7 @@ Backends:
    (i.e. with a (partial) GC header prior to the OOP), but in the
    read-only segment instead of the normal heap
 
- - `<target-function>`s are used for introducing functions in the
+ - `<lower/function>`s are used for introducing functions in the
    upper that are implemented by code emitted into the lower. Usually
    these are called primitive functions.
 
@@ -191,7 +191,7 @@ bootstrap; the `elf-emission-type=` build key overrides it):
 The ET_DYN complexity (cross-segment references, relocation info)
 stems from ASLR: if the segments are not loaded at fixed addresses,
 every absolute cell needs a relocation. E.g. the `code` slot of a
-`<target-function>` points from `data` into `text`.
+`<lower/function>` points from `data` into `text`.
 
 
 ### The fixup ledger

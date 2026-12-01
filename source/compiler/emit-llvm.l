@@ -898,15 +898,15 @@
         (error "compile: calling "op" with the wrong number of arguments: "
                args", while expecting "n-params)))))
 
-(let ((program-code-offset (slave-value (record/slot-index <target-function> 'program-code))))
-  (define-function compile-call-to-<target-function> (arg-regs -c-)
-    ;; TODO assert the type to be <target-function>
+(let ((program-code-offset (slave-value (record/slot-index <lower/function> 'program-code))))
+  (define-function compile-call-to-<lower/function> (arg-regs -c-)
+    ;; TODO assert the type to be <lower/function>
     ;; TODO assert nr of args = params
     (when (feature emit-with-object-headers)
-      ;; i.e. this is a full <target-function> object. when the
+      ;; i.e. this is a full <lower/function> object. when the
       ;; feature is disabled then it's just a raw function pointer to
       ;; be called.
-      (gen BITCAST '%oop "%\"<target-function>\"*")
+      (gen BITCAST '%oop "%\"<lower/function>\"*")
       (gen LOAD-CELL (LITERAL program-code-offset)))
     (gen CALL $ arg-regs)
     ()))
@@ -915,23 +915,23 @@
   (if (feature redefinable-functions-in-target)
       (let ()
         (comp op)
-        (compile-call-to-<target-function> arg-regs -c-))
+        (compile-call-to-<lower/function> arg-regs -c-))
     (gen CALL (closure-code-label (<variable>-name op)) arg-regs))
   ())
 
-(define-method compile-call-to (slave-value <target-function>) (op arg-regs -c-)
+(define-method compile-call-to (slave-value <lower/function>) (op arg-regs -c-)
   (comp op)
-  (compile-call-to-<target-function> arg-regs -c-)
+  (compile-call-to-<lower/function> arg-regs -c-)
   ())
 
 (define-method compile-call-to <STACK-CELL> (op arg-regs -c-)
   (comp op)
-  (compile-call-to-<target-function> arg-regs -c-)
+  (compile-call-to-<lower/function> arg-regs -c-)
   ())
 
 (define-method compile-call-to <pair> (op arg-regs -c-)
   (comp op)
-  (compile-call-to-<target-function> arg-regs -c-)
+  (compile-call-to-<lower/function> arg-regs -c-)
   ())
 
 (define-method compile-call-to <expr> (op arg-regs -c-)
@@ -1348,13 +1348,13 @@
                 ", ptr }\n"
                 "%\"<string-h>\" = type { %\"<header>\", %\"<string>\" }\n"))
     (emit INLINE
-          (list "%\"<target-function>\" = type { %oop "
+          (list "%\"<lower/function>\" = type { %oop "
                 (if (feature track-expr-names)
                     ", %oop" "")
                 (if (feature profiler)
                     ", %oop" "")
                 "}\n"
-                "%\"<target-function-h>\" = type { %\"<header>\", %\"<target-function>\"}\n"))
+                "%\"<lower/function-h>\" = type { %\"<header>\", %\"<lower/function>\"}\n"))
     ;; we represent libc's FILE* with an opaque type
     (emit INLINE "%m_libc-FILE = type opaque\n")
     ;; TODO KLUDGE introduce a cleaner mechanism to emit platform

@@ -129,5 +129,5 @@
 
 ;; install stubs for the *special-operators*
 ;; (list-do name '()
-;;   ;; they need to be <target-function>'s (why?)
+;;   ;; they need to be <lower/function>'s (why?)
 ;;   (eval `(define ,name error) *target-env*))

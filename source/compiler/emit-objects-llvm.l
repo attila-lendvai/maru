@@ -25,23 +25,23 @@
     (canary-emitter)
     (print "}")))
 
-(let ((type-id		(slave-value (<type>-slave-id <target-function>)))
+(let ((type-id		(slave-value (<type>-slave-id <lower/function>)))
       (name-factory	(when (feature track-expr-names)
                           (lambda (name -c-)
                             (if name
                                 (compile-object (symbol->string name) -c-)
                               "null"))))
       (profiler?		(feature profiler)))
-  (define-function emit-object/<target-function> (expr name entry-label -c-)
+  (define-function emit-object/<lower/function> (expr name entry-label -c-)
     (let ((object-label	(if name
                             (closure-object-label name)
                           (GLOBAL (unique-name "oclosure"))))
           (name-object	(when name-factory (name-factory name -c-)))
           (counter	(when profiler? (compile-object 0 -c-))))
       ;; TODO? this here is an (emit DEFINE (CONSTANT ...) ...) inlined
-      (print object-label" = private unnamed_addr constant %\"<target-function-h>\" { ")
+      (print object-label" = private unnamed_addr constant %\"<lower/function-h>\" { ")
       (emit-object/header type-id)
-      (print ", %\"<target-function>\" { %oop bitcast (")
+      (print ", %\"<lower/function>\" { %oop bitcast (")
       (emit-llvm-fn-type-for-expr expr)
       (print "* "entry-label" to %oop)")
       (when name-object
@@ -109,4 +109,4 @@
                                (closure-code-label name)
                              (GLOBAL (unique-name "fn")))))
     (emit-expr-code self entry-point-label -c-)
-    (emit-object/<target-function> self name entry-point-label -c-)))
+    (emit-object/<lower/function> self name entry-point-label -c-)))

@@ -356,21 +356,21 @@
 ;;; Compiling lambdas
 ;;;
 
-(let ((program-code-offset (slave-value (record/slot-index <target-function> 'program-code))))
-  (define-function compile-call-to-<target-function> (-c-)
-    ;; TODO assert the type to be <target-function>
+(let ((program-code-offset (slave-value (record/slot-index <lower/function> 'program-code))))
+  (define-function compile-call-to-<lower/function> (-c-)
+    ;; TODO assert the type to be <lower/function>
     ;; TODO assert nr of args = params
     (when (feature emit-with-object-headers)
-      ;; i.e. this is a full <target-function> object. when the
+      ;; i.e. this is a full <lower/function> object. when the
       ;; feature is disabled then it's just a raw function pointer to
       ;; be called.
       (emit LOAD-CELL $ (LI64 program-code-offset)))
     (emit CALL $)
     ()))
 
-(define-method compile-call-to (slave-value <target-function>) (op -c-)
+(define-method compile-call-to (slave-value <lower/function>) (op -c-)
   (comp op)
-  (compile-call-to-<target-function> -c-))
+  (compile-call-to-<lower/function> -c-))
 
 (define-function sf/stack-pointer-on-entry (expr -c-)
   ;; the usual function prologue that we also employ is like this:
@@ -501,11 +501,11 @@
 
 (define-method compile-call-to <STACK-CELL> (op -c-)
   (emit LOAD self)
-  (compile-call-to-<target-function> -c-))
+  (compile-call-to-<lower/function> -c-))
 
 (define-method compile-call-to <R32> (op -c-)
   (emit MOVE self +op/accumulator+)
-  (compile-call-to-<target-function> -c-))
+  (compile-call-to-<lower/function> -c-))
 
 (define-method compile-call-to <C-function> (op -c-)
   ;; 'link-time: a direct call against the UND symbol, resolved by the

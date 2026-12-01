@@ -98,7 +98,7 @@
                   (allocate-bytes capacity)))))
 
 (define-vm-function memory-block->lower/function ((array <memory-block>))
-  (make <target-function>
+  (make <lower/function>
     (program-code	(slot-value <memory-block> elements array))))
 
 (define-vm-function (memory-block/length ()) ((array <memory-block>))

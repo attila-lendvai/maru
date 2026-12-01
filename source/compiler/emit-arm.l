@@ -42,7 +42,7 @@
 
 ;; NOTE in the arm ABI X0 is both the accumulator and also the first
 ;; parameter; i.e. there's a clash that the x86-64 ABI doesn't
-;; have. Because of that definitions like compile-call-to-<target-function>
+;; have. Because of that definitions like compile-call-to-<lower/function>
 ;; or compile-call-to <STACK-CELL> cannot be shared between the two
 ;; backends.
 (define-constant +accumulator+		X0)
@@ -483,9 +483,9 @@
 ;;; Compiling lambdas
 ;;;
 
-(let ((program-code-byte-offset (* (slave-value (record/slot-index <target-function> 'program-code)) 8)))
-  (define-function compile-call-to-<target-function> (-c-)
-    ;; TODO assert the type to be <target-function>
+(let ((program-code-byte-offset (* (slave-value (record/slot-index <lower/function> 'program-code)) 8)))
+  (define-function compile-call-to-<lower/function> (-c-)
+    ;; TODO assert the type to be <lower/function>
     ;; TODO assert nr of args = params
     ;; Load fn ptr into X16, NOT X0, because X0 holds arg1
     (emit MOVE $ op/X16)
@@ -504,15 +504,15 @@
     (emit CALL op/X16)
     ()))
 
-(define-method compile-call-to (slave-value <target-function>) (op -c-)
+(define-method compile-call-to (slave-value <lower/function>) (op -c-)
   (let* ((value self)
-         (name (<target-function>-name value)))
+         (name (<lower/function>-name value)))
     (when name
       (emit-comment 3 (string-append "// " name)))
     (if (feature redefinable-functions-in-target)
         (let ()
           (comp op)
-          (compile-call-to-<target-function> -c-))
+          (compile-call-to-<lower/function> -c-))
       (emit CALL (closure-code-label name))))
   ())
 
@@ -690,7 +690,7 @@
   ;; Load fn ptr into X16, NOT X0, because X0 is arg 1 (already set up)
   (LDUR X16 FP (<STACK-CELL>-offset self))
   (when (feature emit-with-object-headers)
-    (LDR X16 X16 (* (slave-value (record/slot-index <target-function> 'program-code)) 8)))
+    (LDR X16 X16 (* (slave-value (record/slot-index <lower/function> 'program-code)) 8)))
   (emit CALL op/X16)
   ())
 
@@ -698,7 +698,7 @@
   ;; Move fn ptr to X16 to avoid clobbering arg 1 in X0
   (emit MOVE self op/X16)
   (when (feature emit-with-object-headers)
-    (LDR X16 X16 (* (slave-value (record/slot-index <target-function> 'program-code)) 8)))
+    (LDR X16 X16 (* (slave-value (record/slot-index <lower/function> 'program-code)) 8)))
   (emit CALL op/X16)
   ())
 

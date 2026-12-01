@@ -83,9 +83,9 @@
   (typecase cell
     (<genesis-oop>	(<genesis-oop>-offset cell))
     (<long>		cell)
-    (<lower-cell>	(lower-cell->long cell))
-    (<i32>		(lower-cell->long (i32->i64 cell)))
-    (<i64>		(lower-cell->long (<i64>-lo cell)))
+    (<cell>		(cell->long cell))
+    (<i32>		(cell->long (i32->i64 cell)))
+    (<i64>		(cell->long (<i64>-lo cell)))
     (else
      (error "genesis/cell->host: unexpected value " cell))))
 
@@ -758,15 +758,15 @@
 ;;;
 ;;; function objects
 ;;;
-;;; The target's <target-function> object is built in the genesis, so the
+;;; The target's <lower/function> object is built in the genesis, so the
 ;;; runtime reads its code pointer and name from heap cells. The code
 ;;; pointer cannot be filled here (the code layout is not known yet), so
 ;;; the slot holds a placeholder and the emitter writes the entry label;
 ;;; the name is the genesis offset of the function's name literal.
 
 (eval-in-genesis
- '(define-function genesis/new-target-function (name-offset)
-    (make/heap <target-function>
+ '(define-function genesis/function (name-offset)
+    (make/heap <lower/function>
       (program-code 0)
       (when-at-expand (feature track-expr-names)
         (name name-offset))

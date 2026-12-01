@@ -38,11 +38,11 @@
 (define-vm-function (posix/dlsym ()) (handle (name <string>))
   (let* ((lower/handle (typecase handle
                          (<long>	(unbox <long> handle))
-                         (<lower-cell>	(unbox <lower-cell> handle))
+                         (<cell>	(unbox <cell> handle))
                          (else (error "unexpected type for posix/dlsym: "handle))))
          (ptr (posix/dlsym lower/handle (string->C-string name))))
     (when ptr
-      (box <lower-cell> ptr))))
+      (box <cell> ptr))))
 
 ;; (define-vm-function (fork ()) ()
 ;;   (let ((pid (posix/fork)))

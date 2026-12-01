@@ -11,4 +11,5 @@ perf.data*
 .guix-profile*
 .gdbinit
 *.cgrov.*.l
+*.cgrov.*.c
 *.part

@@ -521,7 +521,8 @@
 (define-record		<memory-block>		() (size elements)) ; an array of raw bytes
 (define-record		<string>		() (size elements))
 ;; TODO rename body to program-code, or maybe machine-code is better
-;; TODO harmonize name with <target-function>, but how? <function> and <t/function>
+;; NOTE not <function>: unlike <lower/function> this is a true closure, it
+;; captures its defining env and context.
 (define-record		<expr>			() (parameters body env ctx
                                                      (when-at-expand (feature track-expr-names)	name)
                                                      (when-at-expand (feature profiler)		profiler-counter)))
@@ -534,8 +535,7 @@
 (define-record		<pair>			() (head tail))
 
 ;; a heap object with a function pointer, and optionally a name.
-;; TODO rename to <lower-function>
-(define-record <target-function> ()
+(define-record <lower/function> ()
   (program-code
    (when-at-expand (feature track-expr-names)	name)
    (when-at-expand (feature profiler)		profiler-counter)))
@@ -556,11 +556,20 @@
 ;; stored in the maru heap. sized like the running image's natural word.
 (if-at-expand bootstrapping?
     (if-at-expand (= 64 target/cell-size/bits)
-        (define <lower-cell> <i64>)
-      (define <lower-cell> <i32>))
+        (define <cell> <i64>)
+      (define <cell> <i32>))
   (if-at-expand (= 64 lower/cell-size/bits)
-      (define <lower-cell> <i64>)
-    (define <lower-cell> <i32>)))
+      (define <cell> <i64>)
+    (define <cell> <i32>)))
+
+;; PRINTING.L is encoded before the vm-functions are defined, so while
+;; evolving its CELL->LONG reference has to resolve against the previous
+;; stage's host, which knows the accessors under their old names. This
+;; cannot live in host-extras/slave-extras: BOOT.L loads PRINTING.L before
+;; either of them. The real definition in vm-functions.l replaces it.
+(when-at-expand (not (defined? 'cell->long)) ; evolving?
+  (define cell->long	lower-cell->long)
+  (define long->cell	long->lower-cell))
 
 ;; New types go at the end: the host binary's type ids must keep
 ;; matching the types that this source redefines while it evolves.

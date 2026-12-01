@@ -236,13 +236,13 @@
   42)
 
 ;; The genesis holds the objects the builder creates: string literals,
-;; their opaque <data> bodies, target-function objects, and the initial
+;; their opaque <data> bodies, <lower/function> objects, and the initial
 ;; symbol table (envs, arrays, symbols, exprs). These are the ids the
 ;; target's constructors stamp into the headers.
 (define-constant +genesis/data-type-id+		(<type>-slave-id <data>))
 (define-constant +genesis/string-type-id+	(<type>-slave-id <string>))
-(define-constant +genesis/target-function-type-id+
-  (<type>-slave-id <target-function>))
+(define-constant +genesis/lower-function-type-id+
+  (<type>-slave-id <lower/function>))
 (define-constant +genesis/env-type-id+		(<type>-slave-id <env>))
 (define-constant +genesis/array-type-id+	(<type>-slave-id <array>))
 (define-constant +genesis/oop-vector-type-id+	(<type>-slave-id <oop-vector>))
@@ -303,7 +303,7 @@
                    (< next (+ static-end 1))
                    (or (= type +genesis/data-type-id+)
                        (= type +genesis/string-type-id+)
-                       (= type +genesis/target-function-type-id+)
+                       (= type +genesis/lower-function-type-id+)
                        (= type +genesis/env-type-id+)
                        (= type +genesis/array-type-id+)
                        (= type +genesis/oop-vector-type-id+)
