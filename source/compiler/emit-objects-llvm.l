@@ -50,7 +50,7 @@
         (print ", %oop ")
         (emit/object-reference/in-constants name-object))
       (print " }}\n")
-      (CONSTANT object-label expr))))
+      (CONSTANT object-label))))
 
 (cond
   ((slave-value (is <immediate-type> <long>))
@@ -88,7 +88,7 @@
       (print ", %\"<string>\" { "llvm-type-for-<long>" "size)
       (print ", ptr bitcast (["(+ 1 (string-length self))" x i8]* "
              elements" to ptr) }}\n")
-      object-label)))
+      (CONSTANT object-label))))
 
 ;;;
 ;;; Function calls

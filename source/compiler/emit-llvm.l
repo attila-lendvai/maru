@@ -124,8 +124,8 @@
 (define-operand		EXTERNAL    GLOBAL ()			"@"self.name)
 (define-operand		LOCAL		() (name)		"%"(llvm/escape-local-identifier self.name))
 (define-operand		LITERAL		() (value)		self.value)
-;; TODO delete the value slot
-(define-operand		CONSTANT	() (name value)		self.name)
+(define-operand		CONSTANT	() (name)		self.name)
+(define-operand		CSTRING		() (name value)		self.name)
 (define-operand		STACK-CELL	() (id)			"%"(llvm/escape-local-identifier (concat-string "t" (number->string self.id))))
 (define-operand		LABEL		() (name)		(llvm/escape-local-identifier self.name))
 
@@ -477,7 +477,7 @@
   ((pair)			(apply print $1)))
 
 (define-instruction DEFINE	()
-  ((CONSTANT string)		(let ((length (+ 1 (string-length $2))))
+  ((CSTRING string)		(let ((length (+ 1 (string-length $2))))
 				  (println $1" = private unnamed_addr constant [" length " x i8] c" (llvm/escape-string $2 true))))
   ((GLOBAL long)		(print $1" = global %oop ")
                                 (if (= 0 $2)
@@ -524,6 +524,7 @@
                                       (emit/object-reference $reg1 $1)
                                     (println "	"$reg1" = getelementptr %oop, %oop* "$1", %word 0"))))
   ;; literals: closures, strings
+  ((CSTRING _)			(println "	"$reg1" = bitcast ptr "$1" to %oop"))
   ((CONSTANT _)			(if (feature emit-with-object-headers)
                                     (emit/object-reference $reg1 $1)
                                   ;; just an alias to set the output value
@@ -540,13 +541,10 @@
 				  (println "	store "type" "$1", "type"* @"(<C-variable>-name $2)))))
 
 (define-instruction ADDR	(false 2 true)
-  ((CONSTANT string)		(let* ((str (<CONSTANT>-value $1))
+  ((CSTRING string)		(let* ((str (<CSTRING>-value $1))
                                        (length (+ 1 (string-length str))))
                                   (println "	"$reg2" = getelementptr [" length " x i8], [" length " x i8]* "$1", %word 0, %word 0")))
-  ((CONSTANT array)		(let* ((arr (<CONSTANT>-value $1))
-                                       (length (array-length arr)))
-                                  (println "	"$reg1" = getelementptr [" length " x %oop], [" length " x %oop]* "$1", %word 0, %word 0")
-                                  (println "	"$reg2" = bitcast %oop* "$reg1" to %oop")))
+  ((CONSTANT _)			(println "	"$reg2" = bitcast ptr "$1" to %oop"))
   ((GLOBAL _)			(println "	"$reg2" = bitcast ptr "$1" to %oop"))
   ((_ _)			(println "	"$reg1" = getelementptr %oop, %oop* "$1", %word 0")
 				(println "	"$reg2" = bitcast %oop* "$reg1" to %oop")))
@@ -763,7 +761,7 @@
   (gen LOAD (compile-object self -c-) self))
 
 (define-function emit-object/C-string (self -c-)
-  (let ((const (CONSTANT (GLOBAL (unique-name "cstr")) self)))
+  (let ((const (CSTRING (GLOBAL (unique-name "cstr")) self)))
     (emit DEFINE const self)
     const))
 
