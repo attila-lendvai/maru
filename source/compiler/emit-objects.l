@@ -41,10 +41,8 @@
 (when-at-expand (feature genesis)
 
 (define-function genesis/string-literal (str)
-  (let* ((oop   (genesis/string str))
-         (label (label)))
-    (genesis/register-label (<genesis-oop>-offset oop) label)
-    label))
+  (let ((oop (genesis/string str)))
+    (genesis/register-label (<genesis-oop>-offset oop) ())))
 
 ) ; feature genesis
 
@@ -54,16 +52,15 @@
        (profiler?	(feature profiler)))
   (if-at-expand (feature genesis)
       (define-function emit-object/<lower/function> (name entry-label -c-)
-        (let* ((obj-label (if name (label name) (label)))
-               (name-offset (if (and name (feature track-expr-names))
+        (let* ((name-offset (if (and name (feature track-expr-names))
                                 (<genesis-oop>-offset
                                  (genesis/string (symbol->string name)))
                               0))
                (offset (genesis/cell->host
                         (eval-in-genesis `(genesis/function ,name-offset)))))
           (genesis/register-code-pointer offset entry-label)
-          (genesis/register-label offset obj-label)
-          obj-label))
+          ;; return with the label object pointing to the object
+          (genesis/register-label offset name)))
     (define-function emit-object/<lower/function> (name entry-label -c-)
       ;; TODO into data or ro-data? ideally, all literals should go into
       ;; ro-data, but then e.g. the profiler counter will be read-only.

@@ -644,38 +644,54 @@
 
 (when-at-expand (feature genesis)
 
-  ;; The object labels the emitter must place at a payload: (offset .
-  ;; label). Code-referenced string and symbol literals and function
-  ;; objects all need one; emit-genesis resolves them when it lays out
-  ;; the genesis.
-  (define genesis/labels ())
+  ;; The object labels the emitter must place at a payload, indexed by
+  ;; genesis cell offset. Code-referenced string and symbol literals and
+  ;; function objects all need one; emit-genesis resolves them when it
+  ;; lays out the genesis.
+  ;;
+  ;; The keys are dense genesis offsets, so a cell array gives O(1)
+  ;; lookup and doubles as the emitter's table. A sorted (offset . label)
+  ;; registry would save ~400KB of host memory at the current image size
+  ;; (1975 pairs vs ~50K cell slots), but the emitter does ~10K lookups
+  ;; per image and a binary search at each costs ~2s over a bootstrap.
+  ;; Both are compile-time-only; the dense arrays replace the ones
+  ;; emit-genesis used to fill from the lists.
+  (define genesis/labels (array 0))
 
-  ;; Cells that hold a text address: (offset . label). They are not
+  ;; Cells that hold a text address, indexed the same way. They are not
   ;; heap pointers, so the emitter resolves them through the assembler
   ;; instead of rebasing them.
-  (define genesis/code-pointers ())
+  (define genesis/code-pointers (array 0))
+
+  ;; Code pointers are not deduped, so the "all emitted" assert needs a
+  ;; count rather than the length of a registry of cell slots.
+  (define genesis/code-pointer-count 0)
 
   ;; One label per genesis object: interning dedupes, so a literal symbol
   ;; can register the same offset twice.
-  (define-function genesis/register-label (offset label)
-    (let ((existing (assq offset genesis/labels)))
-      (if existing
-          (cdr existing)
-        (let ()
-          (push genesis/labels (cons offset label))
-          label))))
+  (define-function genesis/register-label (offset label-name)
+    (let ((index (/ (- offset genesis/heap-start) genesis/cell-bytes)))
+      (let ((existing (array-at genesis/labels index)))
+        ;; returns the ensured label object
+        (or existing
+            (set (array-at genesis/labels index)
+                 (if label-name
+                     (label label-name)
+                   (label)))))))
 
   (define-function genesis/register-code-pointer (offset label)
-    (push genesis/code-pointers (cons offset label))
-    label)
+    (set genesis/code-pointer-count (+ genesis/code-pointer-count 1))
+    (set (array-at genesis/code-pointers
+                   (/ (- offset genesis/heap-start)
+                      genesis/cell-bytes))
+         label))
 
   ;; A literal symbol: interning dedupes, so the same name in two places
   ;; must share the one label. This block is compiled out while evolving?,
   ;; where there is no genesis to intern into.
   (define-function genesis/symbol-literal (str)
-    (let ((oop   (genesis/symbol str))
-          (label (label)))
-      (genesis/register-label (<genesis-oop>-offset oop) label)))
+    (let ((oop   (genesis/symbol str)))
+      (genesis/register-label (<genesis-oop>-offset oop) ())))
 
   (define-method compile-object <symbol> (-c-)
     (GLOBAL-ADDR (genesis/symbol-literal (symbol->string self))))
@@ -701,10 +717,6 @@
            (chunks	(genesis/chain))
            (start	(current-laddress))
            (limit	(genesis/limit))
-           (labels	(array (+ 1 (/ (- limit genesis/heap-start)
-                                     cell-bytes))))
-           (code-labels	(array (+ 1 (/ (- limit genesis/heap-start)
-                                           cell-bytes))))
            (code-pointers-emitted 0)
            (index	(lambda (offset)
                           (/ (- offset genesis/heap-start) cell-bytes)))
@@ -742,12 +754,8 @@
       ;; address/reach/bind it from the genesis heap by this name.
       (let ((name 'genesis/*globals*))
         (genesis/register-label (genesis/cell->host (eval-in-genesis name))
-                                (label name)))
+                                name))
 
-      (list-do entry genesis/labels
-        (set (array-at labels (index (car entry))) (cdr entry)))
-      (list-do entry genesis/code-pointers
-        (set (array-at code-labels (index (car entry))) (cdr entry)))
       (genesis/clip-tail!)
       (label! 'static-space-start)
       (while rest
@@ -755,7 +763,7 @@
                (payload	(+ header header-size))
                (size	(genesis/cell-at header 1))
                (flags	(genesis/cell-at header 2))
-               (object-label (array-at labels (index payload))))
+               (object-label (array-at genesis/labels (index payload))))
           (unless (= (current-laddress) (address header))
             (error "emit-genesis: chunk layout mismatch at " header))
           (unless (cdr rest)
@@ -774,7 +782,7 @@
                     (j		0))
                 (while (< j cells)
                   (let* ((word	(genesis/cell-at payload j))
-                         (code-label (array-at code-labels
+                         (code-label (array-at genesis/code-pointers
                                                (index (+ payload
                                                          (* j cell-bytes))))))
                     (if code-label
@@ -793,7 +801,7 @@
                 (.u8 (genesis/load-i8 (+ payload j)))
                 (incr j)))))
         (set rest (cdr rest)))
-      (assert (= code-pointers-emitted (list-length genesis/code-pointers))
+      (assert (= code-pointers-emitted genesis/code-pointer-count)
               "emit-genesis: a code pointer was not emitted")
       (label! 'heap-image-end))))
 
