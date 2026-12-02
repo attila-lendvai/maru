@@ -38,59 +38,20 @@
 
 ;;; The assembler is not loaded when genesis-early.l is compiled, so the
 ;;; label plumbing lives here, in the ELF backend.
-(when-at-expand (feature genesis)
-
 (define-function genesis/string-literal (str)
   (let ((oop (genesis/string str)))
     (genesis/register-label (<genesis-oop>-offset oop) ())))
 
-) ; feature genesis
-
-(let* ((type		(slave-value <lower/function>))
-       (type-id		(slave-value (<type>-slave-id <lower/function>)))
-       (emit-name?	(feature track-expr-names))
-       (profiler?	(feature profiler)))
-  (if-at-expand (feature genesis)
-      (define-function emit-object/<lower/function> (name entry-label -c-)
-        (let* ((name-offset (if (and name (feature track-expr-names))
-                                (<genesis-oop>-offset
-                                 (genesis/string (symbol->string name)))
-                              0))
-               (offset (genesis/cell->host
-                        (eval-in-genesis `(genesis/function ,name-offset)))))
-          (genesis/register-code-pointer offset entry-label)
-          ;; return with the label object pointing to the object
-          (genesis/register-label offset name)))
-    (define-function emit-object/<lower/function> (name entry-label -c-)
-      ;; TODO into data or ro-data? ideally, all literals should go into
-      ;; ro-data, but then e.g. the profiler counter will be read-only.
-      (let ((name-op	(when emit-name?
-                            (compile-object (if name (symbol->string name) ()) -c-)))
-            (counter	(when profiler?
-                            (compile-object 0 -c-))))
-        (emit-object/header type type-id -c-)
-        (with-new-label 'data
-          (when name
-            (emit-symtab-entry/variable name +.data-section-index+
-                                        (current-laddress)
-                                        target/cell-size/bytes)
-            ;; we define the object's address into the assembler env
-            ;; (instead of the entry-point to the actual machine
-            ;; instructions). this is needed so that when a function is
-            ;; used as a variable, then the full object is loaded, not
-            ;; the address of the entry point.
-            (label! name))
-          ;; TODO investigate: it's possible to write an
-          ;; elf-load-address-relative offset here and when reading the
-          ;; slot then just fix it up. that way we could drop all the
-          ;; relocation related complexity. but then all other parts of
-          ;; the codebase (GC, printer, etc?) must be prepared to deal
-          ;; with such slots?
-          (emit CELL (GLOBAL-ADDR entry-label))
-          (when name-op
-            (emit CELL name-op))
-          (when counter
-            (emit CELL counter)))))))
+(define-function emit-object/<lower/function> (name entry-label -c-)
+  (let* ((name-offset (if (and name (feature track-expr-names))
+                          (<genesis-oop>-offset
+                           (genesis/string (symbol->string name)))
+                        0))
+         (offset (genesis/cell->host
+                  (eval-in-genesis `(genesis/function ,name-offset)))))
+    (genesis/register-code-pointer offset entry-label)
+    ;; return with the label object pointing to the object
+    (genesis/register-label offset name)))
 
 (cond
   ((slave-value (is <immediate-type> <long>))
@@ -115,26 +76,8 @@
 
   (else (error "emit-object: unexpected slave representation for <long>")))
 
-(let ((type-id (slave-value (<type>-slave-id <string>)))
-      (counter 0))
-  (define-method compile-object <string> (-c-)
-    (if-at-expand (feature genesis)
-        (GLOBAL-ADDR (genesis/string-literal self))
-      (let ()
-        (emit-comment 3 "emitting string object: "self)
-        ;; NOTE self here is a host string object, i.e. it's not according to the slave layout
-        (let ((elements	(emit-object/C-string self -c-))
-              (size		(compile-object (string-length self) -c-)))
-          (emit-object/header <string> type-id -c-)
-          (GLOBAL-ADDR
-           (with-new-label 'data
-             (incr counter)
-             (emit-symtab-entry/variable (concat-string "str" (integer->string counter))
-                                         +.data-section-index+
-                                         (current-laddress)
-                                         target/cell-size/bytes)
-             (emit CELL size)
-             (emit CELL elements))))))))
+(define-method compile-object <string> (-c-)
+  (GLOBAL-ADDR (genesis/string-literal self)))
 
 ;;;
 ;;; Function calls

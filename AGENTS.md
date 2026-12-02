@@ -190,8 +190,8 @@ byte-identical to eval2) implicitly; no separate step needed.
 
 - When a new feature cannot be used in every build yet, do not leave the
   old code in place unsplit: split the code and dispatch on the condition
-  that gates the feature (`evolving?`, `(feature genesis)`, ...). If a
-  split is not sensible, leave a comment containing the word `evolving?`
+  that gates the feature (`evolving?`, `(feature object-canary)`, ...). If
+  a split is not sensible, leave a comment containing the word `evolving?`
   at the retained code, so the next evolutionary stage's cleanup grep
   finds it.
 

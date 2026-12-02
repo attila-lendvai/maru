@@ -33,10 +33,6 @@
                           (= target/platform "posix")
                           (= elf-emission-type "c-obj"))))
 
-;; Every target is compiled with the genesis now. A 32-bit host cannot
-;; carry a 64-bit target's cells; that combination is not supported.
-(eval-in-slave '(set (feature genesis) true))
-
 ;; Build and validate the genesis before the compiler starts: the host
 ;; half creates the genesis env and the shims, then the target half runs
 ;; in that env. Both stage-0 and the later stages load it, so its type

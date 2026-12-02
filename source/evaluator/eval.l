@@ -21,28 +21,14 @@
   (require "source/ansiterm.l"))
 
 ;; cache some symbols into the symbol/foo global variables. the genesis
-;; build defines them to literal symbols; the other builds still need the
-;; runtime cache (there is no genesis on llvm or a 32-bit host).
+;; carries them as literal symbols, so they need no runtime interning.
 (define-form define-symbol-cache symbols
-  (if (feature genesis)
-      `(let ()
-         ,@(map (lambda (name)
-                  `(define ,(concat-symbol 'symbol/ name)
-                     (quote ,(if (symbol? name) name (string->symbol name)))))
-                symbols)
-         (define-function initialize-symbol-cache () ()))
-    ;; The runtime cache: no genesis on llvm or a 32-bit host, hence no
-    ;; literal symbols. Collapse this when those configs get a genesis.
-    `(let ()
-       ,@(map (lambda (name)
-                `(define ,(concat-symbol 'symbol/ name)))
-              symbols)
-       (define-function initialize-symbol-cache ()
-         (debug (platform/diag-print "initialize-symbol-cache begins\n"))
-         ,@(map (lambda (name)
-                  `(set ,(concat-symbol 'symbol/ name)
-                        (string->symbol ,(symbol->string name))))
-                symbols)))))
+  `(let ()
+     ,@(map (lambda (name)
+              `(define ,(concat-symbol 'symbol/ name)
+                 (quote ,(if (symbol? name) name (string->symbol name)))))
+            symbols)
+     (define-function initialize-symbol-cache () ())))
 
 (define-symbol-cache
     true define set quote quasiquote unquote unquote-splicing expand encode apply "." ; dot has a syntactic meaning

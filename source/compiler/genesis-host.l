@@ -41,6 +41,8 @@
 (define genesis/target-64-bit? (= 64 (eval-in-slave 'target/cell-size/bits)))
 (define genesis/growth-cursor genesis/region-end)
 (define genesis/cell-bytes (if genesis/target-64-bit? 8 4))
+;; A 32-bit host cannot carry a 64-bit target's cells; that combination
+;; is not supported.
 
 (define genesis/block (let ((blk (memory-block genesis/capacity)))
                         ;; grow the block's logical size to its
