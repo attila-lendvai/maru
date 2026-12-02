@@ -170,6 +170,22 @@
   (test-assert (equal (map (compose ensure-list first) '(1 (x 2) 3))
                       '(1 x 3))))
 
+;; APPLY on a <lower/function> must call the object's code directly. The
+;; *maru* binding is the compiled stub, so its program-code is the code
+;; address; a <lower/function> built from it must be applicable.
+(define-test apply/lower-function/code-pointer ()
+  (let* ((fn     (<variable>-value (defined? 'cons)))
+         ;; "cons/evaluator-stub" has a slash where "cons" ends.
+         (direct? (= ?/ (char-at (<lower/function>-name fn) 4))))
+    ;; The old wrapper binds the upper name and hides the stub; fail
+    ;; cleanly instead of applying a boxed cell as machine code.
+    (test-assert direct?)
+    (when direct?
+      (let* ((code (<lower/function>-program-code fn))
+             (raw  (pointer->lower/function code))
+             (pair (apply raw (cons 42 (cons 43 ())))))
+        (test-assert (= 85 (+ (<pair>-head pair) (<pair>-tail pair))))))))
+
 (define-test eval/string/insert ()
   (let ((x "alma"))
     (string-insert x 2 ?z)
