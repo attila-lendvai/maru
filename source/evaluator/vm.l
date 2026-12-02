@@ -54,7 +54,6 @@
 ;;; ----------------------------------------------------------------
 
 (begin-for-syntax
- (define *vm-function-registry* ())
  (define *vm-function-type-accessors*
      '((<long>			(long?)				(unbox <long>))
        (<string>		(string?))
@@ -102,7 +101,7 @@
            (arg-names		())
            (binders		()))
       ;; TODO what about redefining a function? e.g. number->string in libc.l
-      (push *vm-function-registry* (list upper-name fixed?))
+      (push *vm-function-registry* (list upper-name stub-name fixed?))
       (let ((entries args))
         (while (pair? entries)
           (let* ((entry		(ensure-list (first entries)))

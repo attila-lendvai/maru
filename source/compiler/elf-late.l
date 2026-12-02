@@ -424,7 +424,10 @@
 ;; The nil type's name depends on where the host env was bootstrapped
 ;; from: a host dir belonging to the previous stage knows only <undefined>,
 ;; our own tree knows <nil>. Pick the one this host env knows.
-(define-method compile-definition (if-at-expand evolving? <undefined> <nil>)	(name -c-)	(compile-definition (target-value false) name -c-))
+(define-method compile-definition (if-at-expand evolving? <undefined> <nil>) (name -c-)
+  (compile-definition (target-value false) name -c-)
+  ;; the <long> method below projects a tagged zero; nil is the zero cell
+  (genesis/define-lower name 0))
 
 (define-method compile-definition <long> (name -c-)
   (with-current-segment (if (= 0 self) 'bss 'data)
@@ -433,7 +436,8 @@
                                 (if (= 0 self) +.bss-section-index+ +.data-section-index+)
                                 (current-laddress)
                                 target/cell-size/bytes)
-    (emit CELL self)))
+    (emit CELL self))
+  (genesis/define-lower name (eval-in-slave `(box <long> ,self))))
 
 ;; kinda KLUDGE
 ;; this is used when emitting the literal dispatch tables of <selectors>
@@ -701,7 +705,10 @@
                                 +.data-section-index+
                                 (current-laddress)
                                 target/cell-size/bytes)
-    (emit CELL (compile-object self -c-))))
+    (emit CELL (compile-object self -c-)))
+  (genesis/define-lower name
+                        (<genesis-oop>-offset
+                         (genesis/symbol (symbol->string self)))))
 
 ;; Emit the genesis: the genesis's chunk chain, into the heap segment,
 ;; verbatim. The chain is copied at a fixed offset, so a pointer word is

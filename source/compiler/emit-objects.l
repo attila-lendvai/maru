@@ -20,6 +20,8 @@
          (offset (genesis/cell->host
                   (eval-in-genesis `(genesis/function ,name-offset)))))
     (genesis/register-code-pointer offset entry-label)
+    (when name
+      (genesis/define-lower name offset))
     ;; return with the label object pointing to the object
     (genesis/register-label offset name)))
 

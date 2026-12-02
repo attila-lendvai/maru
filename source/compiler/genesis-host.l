@@ -144,6 +144,29 @@
     (type   type)))
 
 ;;;
+;;; the lower env
+;;;
+;;; run-compiler creates it before loading the late phase; the definition
+;;; emitters project their lower artifacts into it. It is a genesis env,
+;;; so its bindings hold genesis references, not host objects.
+;;;
+;;; TODO literals are copied into the genesis per use. A future literal
+;;; table should intern them (and mark literals read-only), so names and
+;;; literal strings can be reused instead of copied.
+
+(define-function genesis/create-lower-env ()
+  (let ((env (genesis/wrap-oop (eval-in-genesis '(environment () 0 0))
+                               (eval-in-slave '<env>))))
+    (define-in-genesis 'genesis/*lower* env)
+    env))
+
+(define-function genesis/define-lower (name value)
+  (eval-in-genesis
+   `(environment-define genesis/*lower*
+                        (string->symbol ,(symbol->string name))
+                        (quote ,value))))
+
+;;;
 ;;; string literals
 ;;;
 ;;; genesis/string allocates every string here through the target's own
@@ -375,6 +398,7 @@
       (set-oop-at		,genesis/set-oop-at)
       (genesis/cell->host	,genesis/cell->host)
       (genesis/target-cell?	,genesis/target-cell?)
+      (genesis/string		,genesis/string)
       (genesis/install-encoders	,genesis/install-encoders)
       (i8-at			,genesis/i8-at)
       (set-i8-at		,genesis/set-i8-at)

@@ -39,6 +39,13 @@
 
 (switch-to-slave-env)
 
+;; The vm-function registry is a compile-time list of the upper-realm
+;; bindings that define-vm-function contributes. It lives in the slave
+;; env so the genesis env (a child of it) can read it in the late phase.
+;; Defined here, not in vm.l, so builds that do not load the evaluator
+;; (e.g. the compiler tests) can still load genesis-late.l.
+(define *vm-function-registry* ())
+
 (set (feature redefinable-functions-in-target) false) ; costs about 20-30% time increase in the bootstrap process
 (set (feature strict-semantics-for-compiled-set) true) ; compiled set-oop-at & co. also returns the value that was just set
 (set (feature backtrace)		(or true (feature profiler) (< 0 *safety*)))

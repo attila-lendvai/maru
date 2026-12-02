@@ -186,6 +186,18 @@
              (pair (apply raw (cons 42 (cons 43 ())))))
         (test-assert (= 85 (+ (<pair>-head pair) (<pair>-tail pair))))))))
 
+;; The late genesis hook binds the lower env in *maru*, and the projection
+;; contains the compiled vm-function stubs.
+(define-test lower/*lower*/1 ()
+  (let ((lower-var (defined? '*lower*)))
+    (test-assert (is <variable> lower-var))
+    (when (is <variable> lower-var)
+      (let* ((lower    (<variable>-value lower-var))
+             (stub-var (defined? 'cons/evaluator-stub lower)))
+        (test-assert (is <env> lower))
+        (test-assert (is <variable> stub-var))
+        (test-assert (is <lower/function> (<variable>-value stub-var)))))))
+
 (define-test eval/string/insert ()
   (let ((x "alma"))
     (string-insert x 2 ?z)

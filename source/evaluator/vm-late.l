@@ -7,23 +7,6 @@
 
 (load "source/evaluator/vm-functions.l")
 
-(define-function %instantiate-vm-function (env name imp fixed?)
-  ;; IMP is the compiled stub, i.e. the object APPLY calls. Bind it (or
-  ;; its <fixed> wrapper) directly; no intermediate function object.
-  (debug (platform/diag-print "%instantiate-vm-function "(pointer imp)"\n"))
-  (gc/let* ((tmp (if fixed? (fixed imp) imp)))
-    ;; NOTE string->symbol doesn't need gc/let* because *symbols* is a gc root
-    (environment-define env (string->symbol name) tmp)))
-
-(define-form %instantiate-vm-functions (env)
-  `(let ()
-     (debug (platform/diag-print "%instantiate-vm-functions\n"))
-     ,@(map (lambda (entry)
-              (let* (((name fixed?)	entry)
-                     (impl-name		(concat-symbol name '/evaluator-stub)))
-                `(%instantiate-vm-function ,env ,(symbol->string name) ,impl-name ,(if fixed? 'true 'false))))
-            *vm-function-registry*)))
-
 (define-function populate-env-with-maru-primitives (env)
   (debug (platform/diag-print "populate-env-with-maru-primitives"))
   ;; TODO why did this ever work this early?! or it never worked?
@@ -43,8 +26,6 @@
   ;; make sure the symbol true evaluates to itself: by convention our
   ;; true value will be the symbol 'true.
   (environment-define env symbol/true symbol/true)
-
-  (%instantiate-vm-functions env)
 
   ;; optimization: cache some values into the lower realm for fast lookup
   (with-forms ((var-value ((name) `(<variable>-value (defined? ,name env)))))

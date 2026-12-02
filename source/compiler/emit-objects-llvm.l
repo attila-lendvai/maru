@@ -22,6 +22,8 @@
            (offset	(genesis/cell->host object))
            (alias	(emit/genesis-alias offset)))
       (llvm/register-genesis-code-pointer offset entry-label)
+      (when name
+        (genesis/define-lower name offset))
       (when (and name (not (feature redefinable-functions-in-target)))
         (print (GLOBAL name) " = private alias [0 x i8], ptr "
                "getelementptr (i8, ptr " (GLOBAL 'heap-image-start)

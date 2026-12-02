@@ -788,7 +788,10 @@
 
 (define-method compile-definition <symbol> (name -c-)
   (print (GLOBAL name) " = global %oop "
-         (genesis/symbol-literal (symbol->string self)) "\n"))
+         (genesis/symbol-literal (symbol->string self)) "\n")
+  (genesis/define-lower name
+                        (<genesis-oop>-offset
+                         (genesis/symbol (symbol->string self)))))
 
 (define-method compile-object <string> (-c-)
   (emit-object/C-string self -c-))
@@ -1298,10 +1301,15 @@
 ;;; COMPILE-DEFINITION
 ;;;
 (define-method compile-definition <type>		(name -c-)	(emit-comment 1 "type "name)) ; we don't need (target-value <type>) here because <type> is "reused" by the slave from the host
-(define-method compile-definition (if-at-expand evolving? <undefined> <nil>)		(name -c-)	(compile-definition 0 name -c-))
+(define-method compile-definition (if-at-expand evolving? <undefined> <nil>) (name -c-)
+  (compile-definition 0 name -c-)
+  ;; the <long> method below projects a tagged zero; nil is the zero cell
+  (genesis/define-lower name 0))
 (define-method compile-definition <C-function>		(name -c-)	(emit DECLARE self))
 (define-method compile-definition <C-variable>		(name -c-)	(emit DECLARE self))
-(define-method compile-definition <long>		(name -c-)	(emit DEFINE (GLOBAL name) self))
+(define-method compile-definition <long> (name -c-)
+  (emit DEFINE (GLOBAL name) self)
+  (genesis/define-lower name (eval-in-slave `(box <long> ,self))))
 
 (define-method compile-definition <expr> (name -c-)
   (let ((object-label (compile-expr self name -c-)))
@@ -1541,7 +1549,6 @@
   ;; The lower bound of the read-only image: any code address is below
   ;; every data section. Never called.
   (print "define void "(GLOBAL 'read-only-space-start)"() { ret void }\n")
-
 
   ;; NOTE this array-do will not pick up any new definitions added to
   ;; the env after the iterations has begun (see e.g. the

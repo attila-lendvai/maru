@@ -346,8 +346,3 @@
     (define string->symbol intern)
 
     (define genesis/*globals* env/maru-user)))
-
-;;; The late genesis phase. genesis-late.l redefines this to wire the
-;;; compiled definitions into *maru*. Empty until then.
-(define-function genesis-late-hook ()
-  ())
