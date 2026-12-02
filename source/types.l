@@ -502,9 +502,9 @@
 ;; The unit type: exactly one value, and it is (), which serves as the
 ;; empty list, false, and the empty-cell (null) marker. No tag width: the
 ;; whole cell is the well-known value 0. Zero because zeroed memory is a
-;; valid nil-filled region (bss, fresh pages, the stage-0 seed,
-;; clear-cells), because nil then coincides with the null pointer, and
-;; because the falsity test is one comparison. The price is that nil,
+;; valid nil-filled region (bss, fresh pages, clear-cells), because nil
+;; then coincides with the null pointer, and because the falsity test is
+;; one comparison. The price is that nil,
 ;; null and uninitialised are indistinguishable at the cell level: code
 ;; that means "this cell is empty" says NIL?, it does not test the
 ;; truthiness of a raw cell. Not CL's nil, which as a type denotes the
