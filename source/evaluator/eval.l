@@ -284,8 +284,7 @@
          (apply/expr fun arguments ctx))
 
         ((= type <lower/function>)
-         (let* ((code	(unbox <cell> (<lower/function>-program-code fun)))
-                (result	(code arguments ctx)))
+         (let ((result (fun arguments ctx)))
            (safety 3 (or (gc/valid-maru-value? result)
                          (error "<lower/function> "fun" returned with something unboxed")))
            result))

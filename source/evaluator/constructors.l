@@ -106,19 +106,6 @@
   (make/heap <fixed>
     (function fn)))
 
-;; a vm-function is something that will be made available in the VM we
-;; are implementing. a <lower/function> is a heap object that points
-;; to a machine code block in the lower realm; i.e. a fitting
-;; instrument to represent a vm-function.
-(define-function vm-function (code name)
-  (safety 2 (assert (and (is <cell> code) (is <string> name))))
-  (make/heap <lower/function>
-    (program-code	code)
-    (when-at-expand (feature track-expr-names)
-      (name		name))
-    (when-at-expand (feature profiler)
-      (profiler-counter	(box <long> 0)))))
-
 (define-vm-function variable ((name <symbol>) value (env <env>) (index <long>))
   (make/heap <variable>
     (name	name)

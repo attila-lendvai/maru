@@ -8,14 +8,10 @@
 (load "source/evaluator/vm-functions.l")
 
 (define-function %instantiate-vm-function (env name imp fixed?)
-  ;; NOTE <lower/function> is an opaque object, but it's ok to use
-  ;; <symbols>'s as their name because they are held as gc roots by
-  ;; the *symbols* array.
+  ;; IMP is the compiled stub, i.e. the object APPLY calls. Bind it (or
+  ;; its <fixed> wrapper) directly; no intermediate function object.
   (debug (platform/diag-print "%instantiate-vm-function "(pointer imp)"\n"))
-  (gc/let* ((boxed-imp (box <cell> imp))
-            (tmp (vm-function boxed-imp name)))
-    (when fixed?
-      (set tmp (fixed tmp)))
+  (gc/let* ((tmp (if fixed? (fixed imp) imp)))
     ;; NOTE string->symbol doesn't need gc/let* because *symbols* is a gc root
     (environment-define env (string->symbol name) tmp)))
 
