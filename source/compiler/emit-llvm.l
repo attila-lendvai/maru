@@ -1468,6 +1468,8 @@
 (define-function emit-genesis ()
   (assert (target-value target/little-endian?)
           "LLVM genesis: only little-endian targets are supported")
+  ;; genesis-late.l hooks in here; must run before the chain is laid out.
+  (eval-in-genesis '(genesis-late-hook))
   (let* ((start		genesis/heap-start)
          (limit		(genesis/limit))
          (end			(+ limit +genesis-slack+))

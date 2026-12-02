@@ -710,6 +710,8 @@
 ;; trailing free chunk, clipped to the slack, which the runtime adopts
 ;; as its initial free space.
 (define-function emit-genesis (-c-)
+  ;; genesis-late.l hooks in here; must run before the chain is laid out.
+  (eval-in-genesis '(genesis-late-hook))
   (let* ((header-size	(genesis-value size-of-<header>))
          (cell-bytes	genesis/cell-bytes)
          (chunks	(genesis/chain))
