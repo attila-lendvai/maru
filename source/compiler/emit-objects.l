@@ -36,7 +36,7 @@
     ;; the object pointer points here
     ))
 
-;;; The assembler is not loaded when genesis.l is compiled, so the
+;;; The assembler is not loaded when genesis-early.l is compiled, so the
 ;;; label plumbing lives here, in the ELF backend.
 (when-at-expand (feature genesis)
 

@@ -901,7 +901,7 @@
             ;;
             ;; TODO probably there should be an API for registering
             ;; such references in a non-backend-specific way, and move
-            ;; this into genesis.l
+            ;; this into genesis-early.l
             (label 'genesis/*globals*)
             )
         (let ()

@@ -43,12 +43,14 @@
 ;; registration is identical everywhere.
 (load "source/compiler/genesis-host.l")
 
-;; genesis.l runs in the genesis env, so its LOAD goes through the
+;; genesis-early.l runs in the genesis env, so its LOAD goes through the
 ;; genesis env's shim, which does not record into the host's
-;; *load-history*. Record it here, or a changed genesis.l would not
+;; *load-history*. Record it here, or a changed genesis-early.l would not
 ;; trigger a rebuild.
-(eval-in-genesis '(load "source/compiler/genesis.l"))
-(set *load-history* (cons "source/compiler/genesis.l" *load-history*))
+;; TODO FIXME this doesn't print the file being loaded
+(let ((filename "source/evaluator/genesis-early.l"))
+  (eval-in-genesis `(load ,filename))
+  (push *load-history* filename))
 
 ;; The normalized target/arch values each backend can emit for. A new
 ;; arch in setup-target.l must be paired with the backends implementing

@@ -8,7 +8,7 @@
 ;;; gc.l/types.l/constructors.l run against the genesis. It also holds
 ;;; the host views the emitter consumes.
 ;;;
-;;; genesis.l is loaded into the genesis env (see load-platform.l); it
+;;; genesis-early.l is loaded into the genesis env (see load-platform.l); it
 ;;; holds the target-realm setup and loads the target files.
 ;;;
 ;;; The genesis stores raw target words. The env is the lower realm,
@@ -54,7 +54,7 @@
 ;;;
 ;;; We load the memory-layout related part of the n+1 into the
 ;;; *genesis-env* and run it while constructing the initial heap of
-;;; the n+1 (which we call genesis). genesis.l itself runs in that env.
+;;; the n+1 (which we call genesis). genesis-early.l itself runs in that env.
 
 (let ((genesis-env (environment *slave-env*)))
   (assert (= 0 (<env>-level genesis-env)))
@@ -189,7 +189,7 @@
 ;;;
 ;;; The encoder table itself must stay a host object: the host ENCODE
 ;;; inspects it. Install it only after the target files are loaded (see
-;;; genesis.l), so their debug literals stay host strings. The VM caches
+;;; genesis-early.l), so their debug literals stay host strings. The VM caches
 ;;; the variable holding the table, so refresh it after the binding
 ;;; changes, or the forms that follow are still encoded without it.
 ;;; (ordering KLUDGE)
@@ -425,7 +425,7 @@
     (or (and slave-id (array-at genesis/slave-types slave-id))
         type)))
 
-;; The values come from the target's types.l, which genesis.l loads into
+;; The values come from the target's types.l, which genesis-early.l loads into
 ;; the genesis env; genesis/install-type-constants fills them in there.
 (define genesis/header-size ())
 (define genesis/header-flags-index ())
@@ -475,7 +475,7 @@
 (define-in-genesis 'genesis/type-of genesis/type-of)
 
 ;; The header layout lives in the target's types.l, which loads into the
-;; genesis env only once genesis.l starts. Fill the constants in there.
+;; genesis env only once genesis-early.l starts. Fill the constants in there.
 ;; (ordering KLUDGE)
 (define-function genesis/install-type-constants ()
   (set genesis/header-size		(genesis-value size-of-<header>))

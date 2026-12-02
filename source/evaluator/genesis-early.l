@@ -4,7 +4,7 @@
 ;;; env. genesis-host.l creates that env and installs the shims; this
 ;;; file is loaded into it with
 ;;;
-;;;   (eval-in-genesis '(load "source/compiler/genesis.l"))
+;;;   (eval-in-genesis '(load "source/evaluator/genesis-early.l"))
 ;;;
 ;;; so its top-level definitions land in the genesis env and its LOAD
 ;;; calls evaluate into the same env. The host only reads back the chain
