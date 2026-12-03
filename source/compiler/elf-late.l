@@ -10,7 +10,7 @@
 (define expr-queue ())
 
 (define-function compiled-expr-wrapper (name entry-point -c-)
-  entry-point)
+  (cons entry-point ()))
 
 ;; even when emitting is deferred into the queue we still create,
 ;; register, and return a label. it gets its value set when the queue
@@ -38,7 +38,8 @@
             (emit-expr-code expr entry-point -c-)))))
 
     ;; TODO this compiled-expr-wrapper thing is calling for a cleanup...
-    (GLOBAL-ADDR (compiled-expr-wrapper name entry-point -c-))))
+    (let ((compiled (compiled-expr-wrapper name entry-point -c-)))
+      (cons (GLOBAL-ADDR (car compiled)) (cdr compiled)))))
 
 (define-function compile/expression-to-operand (expr -c-)
   (cond
@@ -250,7 +251,7 @@
 
 (define-function sf/lambda (form -c-)
   (let ((expr (eval form)))
-    (emit LOAD (compile-expr expr () -c-))))
+    (emit LOAD (car (compile-expr expr () -c-)))))
 
 (define-function sf/C-string (expr -c-)
   (assert (= (list-length expr) 2))
@@ -436,20 +437,16 @@
   ;; TODO this should be `(box <cell> ,self)
   (genesis/define-lower name (eval-in-slave `(box <long> ,self))))
 
-;; kinda KLUDGE
+;; a function object in a value position is anonymous
+(define-method compile-object <expr> (-c-)
+  (car (compile-expr self () -c-)))
+
 ;; this is used when emitting the literal dispatch tables of <selectors>
-;; FIXME merge this somehow into the compile-object protocol?
-;; this, and the whole emit-object business is kinda KLUDGEy
 (define-function compile-array (self -c-)
   (let ((compiled (array (array-length self))))
     (for (i 0 (array-length self))
-      (let ((obj (array-at self i)))
-        (set (array-at compiled i)
-             (typecase obj
-               (<long>		(compile-object obj -c-))
-               (<expr>		(compile-expr   obj () -c-))
-               ((if-at-expand evolving? <undefined> <nil>)	(compile-object obj -c-))
-               (else (error "compile-array: don't know how to compile: "obj))))))
+      (set (array-at compiled i)
+           (compile-object (array-at self i) -c-)))
     compiled))
 
 (define-method compile-definition <array> (name -c-)
@@ -465,11 +462,11 @@
 
 (define-method compile-definition <expr> (name -c-)
   (assert name)
-  (let ((object-label (compile-expr self name -c-)))
+  (let ((compiled (compile-expr self name -c-)))
     (when (feature redefinable-functions-in-target)
       (with-current-segment 'data
         (label! name)
-        (emit CELL object-label)))))
+        (emit CELL (car compiled))))))
 
 ;;;
 ;;; Emitting Elf

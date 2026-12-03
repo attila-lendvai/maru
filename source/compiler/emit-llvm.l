@@ -876,7 +876,11 @@
   (emit-comment 1 "compiling fn "name", "self)
   (let ((entry-point-label (GLOBAL (or name (unique-name "fn")))))
     (emit-expr-code self entry-point-label -c-)
-    entry-point-label))
+    (cons entry-point-label ())))
+
+;; a function object in a value position is anonymous
+(define-method compile-object <expr> (-c-)
+  (car (compile-expr self () -c-)))
 
 ;;;
 ;;; Compiling calls
@@ -1120,8 +1124,8 @@
 
 (define-function compile/lambda (form -c-)
   (let* ((expr	(eval form))
-         (label	(compile-expr expr () -c-)))
-    ;; NOTE compile-expr returns with a CONSTANT here
+         (label	(car (compile-expr expr () -c-))))
+    ;; NOTE the car is a CONSTANT here
     (gen LOAD label expr)))
 
 (define-function compile/return (form -c-)
@@ -1132,9 +1136,7 @@
 
 (define-function compile/quote (expr -c-)
   (let ((obj (second expr)))
-    (typecase obj
-      (<symbol> (gen LOAD (compile-object obj -c-) obj))
-      (else (error "compile/quote: unsupported quoted object: "obj)))))
+    (gen LOAD (compile-object obj -c-) obj)))
 
 (define-function compile/address-of-location (expr -c-)
   (let ((quoted (second expr)))
@@ -1312,7 +1314,7 @@
   (genesis/define-lower name (eval-in-slave `(box <long> ,self))))
 
 (define-method compile-definition <expr> (name -c-)
-  (let ((object-label (compile-expr self name -c-)))
+  (let ((compiled (compile-expr self name -c-)))
     (when (member? name '(main _start))
       ;; KLUDGE export special casing
       (print (EXTERNAL name)" = external alias ")
@@ -1323,21 +1325,13 @@
     (when (feature redefinable-functions-in-target)
       ;; TODO? this here is an (emit DEFINE (GLOBAL ...) ...) inlined
       (print (GLOBAL name)" = global %oop ")
-      (emit/object-reference/in-constants object-label))))
-
-;; this, and the whole emit-object business is kinda KLUDGEy
-(define-function compile-array-element (obj -c-)
-  (typecase obj
-    (<long>		(compile-object obj -c-))
-    (<expr>		(compile-expr   obj () -c-))
-    ((if-at-expand evolving? <undefined> <nil>)	(compile-object obj -c-))
-    (else (error "compile-array: don't know how to compile: "obj))))
+      (emit/object-reference/in-constants (car compiled)))))
 
 (define-function compile-array (self -c-)
   (let ((compiled (array (array-length self))))
     (for (i 0 (array-length self))
       (set (array-at compiled i)
-           (compile-array-element (array-at self i) -c-)))
+           (compile-object (array-at self i) -c-)))
     compiled))
 
 (define-function emit/array-constant (name compiled)

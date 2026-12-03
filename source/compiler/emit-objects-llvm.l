@@ -28,7 +28,7 @@
         (print (GLOBAL name) " = private alias [0 x i8], ptr "
                "getelementptr (i8, ptr " (GLOBAL 'heap-image-start)
                ", i64 " (- offset genesis/heap-start) ")\n"))
-      (CONSTANT alias))))
+      (cons (CONSTANT alias) offset))))
 
 (cond
   ((slave-value (is <immediate-type> <long>))

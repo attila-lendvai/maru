@@ -22,9 +22,9 @@
     (genesis/register-code-pointer offset entry-label)
     (when name
       (genesis/define-lower name offset))
-    ;; we return with the LABEL object pointing to the
-    ;; <lower/function> genesis object (offset).
-    (genesis/register-label offset name)))
+    ;; (LABEL . OFFSET): the label points to the <lower/function>
+    ;; genesis object; the offset is the object's payload.
+    (cons (genesis/register-label offset name) offset)))
 
 (cond
   ((slave-value (is <immediate-type> <long>))
