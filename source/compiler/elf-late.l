@@ -421,7 +421,7 @@
 ;;;
 
 ;; TODO a lot of this is the same in the 32 bits
-(define-method compile-definition <type>		(name -c-)	) ; we don't need (target-value <type>) here because <type> is "reused" by the slave from the host
+(define-method compile-definition <type>		(name -c-)	()) ; we don't need (target-value <type>) here because <type> is "reused" by the slave from the host
 (define-method compile-definition (if-at-expand evolving? <undefined> <nil>) (name -c-)
   (compile-definition (target-value false) name -c-)
   ())
@@ -434,8 +434,7 @@
                                 (current-laddress)
                                 target/cell-size/bytes)
     (emit CELL self))
-  ;; TODO this should be `(box <cell> ,self)
-  (genesis/define-lower name (eval-in-slave `(box <long> ,self))))
+  ())
 
 ;; a function object in a value position is anonymous
 (define-method compile-object <expr> (-c-)
@@ -458,7 +457,8 @@
                                   (current-laddress)
                                   target/cell-size/bytes)
       (array-do el compiled
-        (emit CELL el)))))
+        (emit CELL el)))
+    ()))
 
 (define-method compile-definition <expr> (name -c-)
   (assert name)
@@ -466,7 +466,10 @@
     (when (feature redefinable-functions-in-target)
       (with-current-segment 'data
         (label! name)
-        (emit CELL (car compiled))))))
+        (emit CELL (car compiled))))
+    (if (cdr compiled)
+        (cons name (cdr compiled))
+      ())))
 
 ;;;
 ;;; Emitting Elf
@@ -700,9 +703,7 @@
                                 (current-laddress)
                                 target/cell-size/bytes)
     (emit CELL (compile-object self -c-)))
-  (genesis/define-lower name
-                        (<genesis-oop>-offset
-                         (genesis/symbol (symbol->string self)))))
+  ())
 
 ;; Emit the genesis: the genesis's chunk chain, into the heap segment,
 ;; verbatim. The chain is copied at a fixed offset, so a pointer word is
@@ -913,7 +914,9 @@
                     (member? name name-blacklist))
           ;; (emit-comment 1 "defn "name)
           (verbosity 1 (warn name ", "))
-          (compile-definition value name -c-))))
+          (let ((lower (compile-definition value name -c-)))
+            (when lower
+              (genesis/define-lower (car lower) (cdr lower)))))))
     (verbosity 1 (warn "\n"))
 
     ;; The read-only image ends here; the heap image follows it.

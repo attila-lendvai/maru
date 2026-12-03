@@ -32,9 +32,10 @@
           label))))
 
 (define-method compile-definition <C-variable>		(name -c-)
-  (emit-external-got-cell (register-external-symbol (<C-variable>-name self)) -c-))
+  (emit-external-got-cell (register-external-symbol (<C-variable>-name self)) -c-)
+  ())
 
-(define-method compile-definition <C-function>		(name -c-))
+(define-method compile-definition <C-function>		(name -c-) ())
 
 ;; The trampoline's label is pre-created by external-trampoline-label
 ;; as a forward label, and its bytes are emitted here after the code

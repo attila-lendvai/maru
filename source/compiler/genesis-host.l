@@ -146,9 +146,15 @@
 ;;;
 ;;; the lower env
 ;;;
-;;; run-compiler creates it before loading the late phase; the definition
-;;; emitters project their lower artifacts into it. It is a genesis env,
-;;; so its bindings hold genesis references, not host objects.
+;;; run-compiler creates it before loading the late phase; the
+;;; compile-env loops project the function definitions into it. It is a
+;;; genesis env, so its bindings hold genesis references, not host
+;;; objects.
+;;;
+;;; *lower* is read from the higher realm of the n+1 at runtime, so every
+;;; binding must be a value valid there. A pointer is stored as is;
+;;; every non-pointer (long, nil, ...) must be boxed into a <cell>.
+;;; Only functions are projected for now.
 ;;;
 ;;; TODO literals are copied into the genesis per use. A future literal
 ;;; table should intern them (and mark literals read-only), so names and

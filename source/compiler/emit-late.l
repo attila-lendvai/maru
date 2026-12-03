@@ -51,4 +51,6 @@
                           ;; TODO ideally this should use the default handler provided at DEFINE-SELECTOR
                           (error "selector '",(symbol->string name)"' has no method for type " (box <long> type))))
                       ((cell-at (address-of ,dispatch-table-name) (- type ,index-min)) ,@parameters))))))
-      (compile-definition stub name -c-))))
+      (compile-definition stub name -c-)
+      ;; TODO project the selector stub into the lower env.
+      ())))

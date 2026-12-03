@@ -3,7 +3,7 @@
 ;;; The late genesis phase: runs in the genesis env after the target env
 ;;; has been compiled and before emit-genesis lays out the heap.
 ;;;
-;;; The lower env holds the projection of the target env (see
+;;; The lower env holds the projection of the target env's functions (see
 ;;; genesis-host.l's genesis/define-lower). The *maru* env gets the
 ;;; vm-functions: for each registry entry, find the compiled stub in the
 ;;; lower env and bind it, or its <fixed> wrapper, directly.

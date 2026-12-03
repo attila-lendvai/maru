@@ -789,9 +789,7 @@
 (define-method compile-definition <symbol> (name -c-)
   (print (GLOBAL name) " = global %oop "
          (genesis/symbol-literal (symbol->string self)) "\n")
-  (genesis/define-lower name
-                        (<genesis-oop>-offset
-                         (genesis/symbol (symbol->string self)))))
+  ())
 
 (define-method compile-object <string> (-c-)
   (emit-object/C-string self -c-))
@@ -1302,16 +1300,15 @@
 ;;;
 ;;; COMPILE-DEFINITION
 ;;;
-(define-method compile-definition <type>		(name -c-)	(emit-comment 1 "type "name)) ; we don't need (target-value <type>) here because <type> is "reused" by the slave from the host
+(define-method compile-definition <type>		(name -c-)	(emit-comment 1 "type "name) ()) ; we don't need (target-value <type>) here because <type> is "reused" by the slave from the host
 (define-method compile-definition (if-at-expand evolving? <undefined> <nil>) (name -c-)
   (compile-definition 0 name -c-)
-  ;; the <long> method below projects a tagged zero; nil is the zero cell
-  (genesis/define-lower name 0))
-(define-method compile-definition <C-function>		(name -c-)	(emit DECLARE self))
-(define-method compile-definition <C-variable>		(name -c-)	(emit DECLARE self))
+  ())
+(define-method compile-definition <C-function>		(name -c-)	(emit DECLARE self) ())
+(define-method compile-definition <C-variable>		(name -c-)	(emit DECLARE self) ())
 (define-method compile-definition <long> (name -c-)
   (emit DEFINE (GLOBAL name) self)
-  (genesis/define-lower name (eval-in-slave `(box <long> ,self))))
+  ())
 
 (define-method compile-definition <expr> (name -c-)
   (let ((compiled (compile-expr self name -c-)))
@@ -1325,7 +1322,10 @@
     (when (feature redefinable-functions-in-target)
       ;; TODO? this here is an (emit DEFINE (GLOBAL ...) ...) inlined
       (print (GLOBAL name)" = global %oop ")
-      (emit/object-reference/in-constants (car compiled)))))
+      (emit/object-reference/in-constants (car compiled)))
+    (if (cdr compiled)
+        (cons name (cdr compiled))
+      ())))
 
 (define-function compile-array (self -c-)
   (let ((compiled (array (array-length self))))
@@ -1349,7 +1349,8 @@
 ;; this is used when emitting the literal dispatch tables of <selectors>
 ;; FIXME merge this somehow into the compile-object protocol?
 (define-method compile-definition <array> (name -c-)
-  (emit/array-constant name (compile-array self -c-)))
+  (emit/array-constant name (compile-array self -c-))
+  ())
 
 (define-method emit-prelude <llvm-compiler> ()
   (let (;;(target-triplet		(slave-value +target-triplet+))
@@ -1556,7 +1557,9 @@
                   (member? name name-blacklist))
         (emit-comment 1 "defn "name)
         (verbosity 1 (warn name ", "))
-        (compile-definition value name -c-))))
+        (let ((lower (compile-definition value name -c-)))
+          (when lower
+            (genesis/define-lower (car lower) (cdr lower)))))))
   (verbosity 1 (warn "\n"))
 
   (emit-gen-buffer -c-)
