@@ -214,9 +214,7 @@
 ;;;
 ;;; The encoder table itself must stay a host object: the host ENCODE
 ;;; inspects it. Install it only after the target files are loaded (see
-;;; genesis-early.l), so their debug literals stay host strings. The VM caches
-;;; the variable holding the table, so refresh it after the binding
-;;; changes, or the forms that follow are still encoded without it.
+;;; genesis-early.l), so their debug literals stay host strings.
 ;;; (ordering KLUDGE)
 (define-function genesis/install-encoders ()
   (define-in-genesis '*encoders*
@@ -226,6 +224,9 @@
              (lambda (str env)
                (genesis/string str)))
         encoders))
+  ;; FIXME The VM caches the variable holding the table, so refresh it
+  ;; after the binding changes, or the forms that follow are still
+  ;; encoded without it.
   (set (current-globals) *genesis-env*))
 
 ;;;

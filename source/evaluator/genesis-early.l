@@ -323,26 +323,26 @@
 ;; put the GENESIS/*GLOBALS* label on it: that is how the runtime finds
 ;; it. No GC root of its own is needed, every static-space chunk is a
 ;; root.
-(let* ((env/*maru*	(environment () 0 0))
-       (env/maru-user	(environment env/*maru* 0 0)))
+(let* ((env/maru	(environment () 0 0))
+       (env/maru-user	(environment env/maru 0 0))
+       (value/*symbols*	(array/heap 128))
+       (define-in-maru	(lambda (name value)
+                          (environment-define env/maru name value)))
+       )
 
   (when-at-expand (feature debug-info)
     (set (<env>-name env/maru-user)	"maru-user")
-    (set (<env>-name env/*maru*)	"maru"))
+    (set (<env>-name env/maru)		"maru"))
 
-  (let* ((value/*symbols*	(array/heap 128))
-         (intern		(lambda (str)
-                                (%intern-symbol value/*symbols* str)))
-         (symbol/*maru*	(intern "*maru*"))
-         (symbol/*globals*	(intern "*globals*"))
-         (symbol/*symbols*	(intern "*symbols*"))
-         (define-in-maru	(lambda (name value)
-                                (environment-define env/*maru* name value))))
-    (define-in-maru symbol/*maru*		env/*maru*)
+  ;; the genesis env's interning entry point, for literal symbols
+  ;; that the compiler may encounter
+  (define-function string->symbol (str)
+    (%intern-symbol value/*symbols* str))
+
+  (let* ((symbol/*maru*		(string->symbol "*maru*"))
+         (symbol/*symbols*	(string->symbol "*symbols*"))
+         )
+    (define-in-maru symbol/*maru*	env/maru)
     (define-in-maru symbol/*symbols*	value/*symbols*)
-
-    ;; the genesis env's interning entry point, for the compiler's
-    ;; literal symbols
-    (define string->symbol intern)
 
     (define genesis/*globals* env/maru-user)))
