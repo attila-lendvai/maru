@@ -511,7 +511,7 @@
          (clean-backends backend platform)))
       (else
        (let ((dir (build-output backend platform "" true)))
-         ($ "test -e '"dir"' && rm -rI '"dir"' || true"))
+         ($ "test -e '"dir"' && rm -rf '"dir"' || true"))
        ))))
 
 (define-function clean args
