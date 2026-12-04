@@ -27,20 +27,21 @@
 
        (define-function ,ensize-name (obj needed-size)
          (safety 2 (or (is ,type-name obj) (fatal (string ,(symbol->string ensize-name)) ": called with object of type " (type-of obj) ", needed-size " needed-size)))
-         (let* ((needed-capacity (* needed-size ,element-size-in-bytes))
-                (elements	(slot-value ,type-name elements obj))
+         (let* ((elements	(slot-value ,type-name elements obj))
                 (size		(,length-name obj))
+                ;; elements, not bytes: ALLOCATE-OOP-VECTOR counts cells,
+                ;; ALLOCATE-BYTES counts bytes.
                 (capacity	(if (true? elements)
                                     (/ (gc/object-size elements)
                                        ,element-size-in-bytes)
                                   0)))
-           (unless (<= needed-capacity capacity)
+           (unless (<= needed-size capacity)
              (when (zero? capacity)
                (set capacity 4)) ; start from a reasonably not-small number
-             (until (<= needed-capacity capacity)
+             (until (<= needed-size capacity)
                (set capacity (* capacity 2)))
              (gc/let* ((new-elements (,@(if (= element-type '<oop-vector>) '(allocate-oop-vector) '(allocate-bytes))
-                                      (* capacity ,element-size-in-bytes)))) ; note: gc/protect is not strictly necessary here, because we store it before any new allocation
+                                      capacity))) ; note: gc/protect is not strictly necessary here, because we store it before any new allocation
                (,copier elements new-elements size)
                (set elements (set (slot-value ,type-name elements obj) new-elements))))
            (when (<= size needed-size)
