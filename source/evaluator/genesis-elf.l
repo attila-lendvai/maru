@@ -52,7 +52,8 @@
 ;; as its initial free space.
 (define-function emit-genesis (-c-)
   ;; genesis-late.l hooks in here; must run before the chain is laid out.
-  (eval-in-genesis '(genesis-late-hook))
+  (eval-in-genesis
+   `(genesis-late-hook (quote ,(lower-values-for-registry))))
   (let* ((header-size	(genesis-value size-of-<header>))
          (cell-bytes	target/cell-size/bytes)
          (chunks	(genesis/chain))

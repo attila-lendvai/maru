@@ -9,6 +9,9 @@
 ;; point we are already nested, and we should push into the parent.
 (define expr-queue ())
 
+;; defined in emit-late.l; forward-declared so compile-env can set it
+(define *lower-function-projections*)
+
 (define-function compiled-expr-wrapper (name entry-point -c-)
   (cons (GLOBAL-ADDR entry-point) ()))
 
@@ -808,6 +811,7 @@
     ;; Make space for the ELF header; it will be emitted as the final step.
     (.i8/times 0 +ehdr-size+)
 
+    (set *lower-function-projections* ())
     (array-do var (<env>-bindings env)
       (let* ((name		(<variable>-name  var))
              (value		(<variable>-value var))
@@ -819,7 +823,8 @@
           (verbosity 1 (warn name ", "))
           (let ((lower (compile-definition value name -c-)))
             (when (and lower (feature with-upper-realm))
-              (genesis/define-lower (car lower) (cdr lower)))))))
+              (genesis/define-lower (car lower) (cdr lower))
+              (push *lower-function-projections* lower))))))
     (verbosity 1 (warn "\n"))
 
     ;; The read-only image ends here; the heap image follows it.

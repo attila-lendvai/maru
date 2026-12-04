@@ -31,6 +31,9 @@
 
 (require "source/compiler/emit-early.l")
 
+;; defined in emit-late.l; forward-declared so compile-env can set it
+(define *lower-function-projections*)
+
 ;;;
 ;;; Utils
 ;;;
@@ -1459,6 +1462,7 @@
   ;; NOTE this array-do will not pick up any new definitions added to
   ;; the env after the iterations has begun (see e.g. the
   ;; COMPILE-DEFINITION of <selector>).
+  (set *lower-function-projections* ())
   (array-do var (<env>-bindings env)
     (let* ((name		(<variable>-name  var))
            (value		(<variable>-value var))
@@ -1470,7 +1474,8 @@
         (verbosity 1 (warn name ", "))
         (let ((lower (compile-definition value name -c-)))
           (when (and lower (feature with-upper-realm))
-            (genesis/define-lower (car lower) (cdr lower)))))))
+            (genesis/define-lower (car lower) (cdr lower))
+            (push *lower-function-projections* lower))))))
   (verbosity 1 (warn "\n"))
 
   (emit-gen-buffer -c-)

@@ -110,7 +110,8 @@
   (assert (target-value target/little-endian?)
           "LLVM genesis: only little-endian targets are supported")
   ;; genesis-late.l hooks in here; must run before the chain is laid out.
-  (eval-in-genesis '(genesis-late-hook))
+  (eval-in-genesis
+   `(genesis-late-hook (quote ,(lower-values-for-registry))))
   (let* ((start		genesis/heap-start)
          (limit		(genesis/limit))
          (end			(+ limit +genesis-slack+))

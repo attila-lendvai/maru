@@ -1,6 +1,24 @@
 ;;; -*- mode: lisp; coding: us-ascii -*-
 
 ;;;
+;;; lower env projection
+;;;
+;;; compile-env records (name . lower-function-offset) as it projects the
+;;; target env. The late hook consumes the values in registry order, so it
+;;; does not have to look the stub names up in the lower env again.
+(define *lower-function-projections* ())
+
+(define-function lower-values-for-registry ()
+  (map (lambda (entry)
+         (let* ((stub-name	(second entry))
+                (pair		(assq stub-name *lower-function-projections*)))
+           (unless pair
+             (error "lower-values-for-registry: no projected lower function for "
+                    stub-name))
+           (cdr pair)))
+       (eval-in-slave '*vm-function-registry*)))
+
+;;;
 ;;; <selector>
 ;;;
 ;; TODO ideally the method vector of the selector should be
