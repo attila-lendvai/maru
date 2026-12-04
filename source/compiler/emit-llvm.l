@@ -1408,22 +1408,15 @@
   (push llvm/genesis-code-pointers (cons offset label))
   label)
 
-;; U64_MAX has 20 decimal digits; one reusable buffer keeps the hot
-;; per-cell printer free of conses and per-call strings.
-(define-constant +llvm/print-u64/max-digits+ 20)
-(define llvm/print-u64/buffer (string +llvm/print-u64/max-digits+))
-
 ;; The host's <long> is a tagged immediate and cannot hold all 64 bits
 ;; of a target cell; emit the unsigned decimal by long division on the
 ;; two 32-bit halves.
 (define-function llvm/print-u64 (lo hi)
-  (let ((count 0)
+  (let ((digits ())
         (store-lo (bitwise-and lo 0xffffffff))
         (store-hi (bitwise-and hi 0xffffffff)))
     (if (and (zero? store-lo) (zero? store-hi))
-        (begin
-          (set-string-at llvm/print-u64/buffer 0 ?0)
-          (set count 1))
+        (push digits 0)
       (while (or (not (zero? store-lo)) (not (zero? store-hi)))
         (let* ((remainder	0)
                (quotient-hi	0)
@@ -1435,22 +1428,11 @@
           (set current (+ (* remainder 4294967296) store-lo))
           (set quotient-lo (/ current 10))
           (set remainder (- current (* quotient-lo 10)))
-          (set-string-at llvm/print-u64/buffer count (+ ?0 remainder))
-          (incr count)
+          (push digits remainder)
           (set store-hi quotient-hi)
           (set store-lo quotient-lo))))
-    ;; the digits were produced least-significant first
-    (let ((i 0)
-          (j (- count 1)))
-      (while (< i j)
-        (let ((tmp (string-at llvm/print-u64/buffer i)))
-          (set-string-at llvm/print-u64/buffer i
-                         (string-at llvm/print-u64/buffer j))
-          (set-string-at llvm/print-u64/buffer j tmp))
-        (incr i)
-        (decr j)))
-    (set-string-length llvm/print-u64/buffer count)
-    (print llvm/print-u64/buffer)))
+    (list-do digit digits
+      (print digit))))
 
 ;; Defined in genesis-llvm.l, loaded after the backend.
 (define emit-genesis)
