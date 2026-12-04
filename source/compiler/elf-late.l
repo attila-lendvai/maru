@@ -705,107 +705,8 @@
     (emit CELL (compile-object self -c-)))
   ())
 
-;; Emit the genesis: the genesis's chunk chain, into the heap segment,
-;; verbatim. The chain is copied at a fixed offset, so a pointer word is
-;; emitted as the address it will have at runtime. Only the object
-;; labels the code references need a fixup. The chain includes the
-;; trailing free chunk, clipped to the slack, which the runtime adopts
-;; as its initial free space.
-(define-function emit-genesis (-c-)
-  ;; genesis-late.l hooks in here; must run before the chain is laid out.
-  (eval-in-genesis '(genesis-late-hook))
-  (let* ((header-size	(genesis-value size-of-<header>))
-         (cell-bytes	target/cell-size/bytes)
-         (chunks	(genesis/chain))
-         (start	(current-laddress))
-         (limit	(genesis/limit))
-         (code-pointers-emitted 0)
-         (index	(lambda (offset)
-                        (/ (- offset genesis/heap-start) cell-bytes)))
-         (address	(lambda (offset)
-                        (+ start (- offset genesis/heap-start))))
-         ;; Emit a cell holding the runtime address of a label. ET_EXEC
-         ;; bakes the link-time address; the relocatable shapes emit a
-         ;; hole, and the serializers add the target label's address
-         ;; (plus the offset) to it.
-         (pointer	(lambda (label offset)
-                                (if (= 8 cell-bytes)
-                                    (emit-label label emit-u64 8 offset
-                                                (if-feature relocatable-elf
-                                                    'abs64 ()))
-                                  (emit-label label emit-u32 4 offset
-                                              (if-feature relocatable-elf
-                                                  'abs32 ())))))
-         (heap-label	(label 'heap-image-start))
-         ;; a heap pointer carries its genesis offset
-         (heap-pointer	(lambda (genesis-offset)
-                                (pointer heap-label
-                                         (- genesis-offset genesis/heap-start))))
-         ;; a code pointer names a text label; no offset applies
-         (code-pointer	(lambda (label)
-                                (assert (resolved-label? label)
-                                        "emit-genesis: unresolved code pointer: "
-                                        (<label>-%name label))
-                                (pointer label 0)))
-         (rest		chunks)
-         (flags/opaque (eval-in-genesis '<header>-flags/opaque)))
-
-    ;; the genesis knows *globals* only by offset. there's no
-    ;; assembler label abstraction there, so we define the asm label
-    ;; here. the ultimate goal is that the runtime can
-    ;; address/reach/bind it from the genesis heap by this name.
-    (let ((name 'genesis/*globals*))
-      (genesis/register-label (genesis/cell->host (eval-in-genesis name))
-                              name))
-
-    (genesis/clip-tail!)
-    (label! 'static-space-start)
-    (while rest
-      (let* ((header	(car rest))
-             (payload	(+ header header-size))
-             (size	(genesis/cell-at header 1))
-             (flags	(genesis/cell-at header 2))
-             (object-label (array-at genesis/labels (index payload))))
-        (unless (= (current-laddress) (address header))
-          (error "emit-genesis: chunk layout mismatch at " header))
-        (unless (cdr rest)
-          (label! 'static-space-end))
-        ;; the chain itself is the source of truth for the ring
-        (heap-pointer (genesis/cell-at header 0))
-        ;; size, flags, type and the optional canary: raw words
-        (let ((j 1))
-          (while (< j (/ header-size cell-bytes))
-            (.cell (genesis/cell-at header j))
-            (incr j)))
-        (when object-label
-          (label! object-label))
-        (if (zero? (bitwise-and flags/opaque flags))
-            (let ((cells	(/ size cell-bytes))
-                  (j		0))
-              (while (< j cells)
-                (let* ((word	(genesis/cell-at payload j))
-                       (code-label (array-at genesis/code-pointers
-                                             (index (+ payload
-                                                       (* j cell-bytes))))))
-                  (if code-label
-                      (let ()
-                        (code-pointer code-label)
-                        (incr code-pointers-emitted))
-                    (if (and (<= genesis/heap-start word)
-                             (< word limit)
-                             (= 0 (bitwise-and word
-                                               (- cell-bytes 1))))
-                        (heap-pointer word)
-                      (.cell word))))
-                (incr j)))
-          (let ((j 0))
-            (while (< j size)
-              (.u8 (genesis/load-i8 (+ payload j)))
-              (incr j)))))
-      (set rest (cdr rest)))
-    (assert (= code-pointers-emitted genesis/code-pointer-count)
-            "emit-genesis: a code pointer was not emitted")
-    (label! 'heap-image-end)))
+;; Defined in genesis-elf.l, loaded after the backend.
+(define emit-genesis)
 
 (define-function compile-env (env -c- output-path machine-type reloc-type glob-dat-type)
   (verbosity 1
@@ -883,24 +784,26 @@
     ;; The genesis is emitted after the definitions are compiled: the
     ;; string literals are allocated in the genesis while compiling them.
     ;; The bounds must exist before the definitions can reference them.
-    (with-current-segment 'genesis
-      (label! 'heap-image-start)
-      ;; the static space is defined by emit-genesis, after the
-      ;; definitions are compiled, but their addresses are
-      ;; referenced while compiling them
-      (label 'heap-image-end)
-      (label 'static-space-start)
-      (label 'static-space-end)
+    (when (feature with-upper-realm)
+      (with-current-segment 'genesis
+        (label! 'heap-image-start)
+        ;; the static space is defined by emit-genesis, after the
+        ;; definitions are compiled, but their addresses are
+        ;; referenced while compiling them
+        (label 'heap-image-end)
+        (label 'static-space-start)
+        (label 'static-space-end)
 
-      ;; if we don't ensure that the genesis/*globals* exists as
-      ;; a (future) label before the first use site is compiled
-      ;; then it'll be emitted as an unresolved reference for the
-      ;; runtime linker to resolve when the binary starts.
-      ;;
-      ;; TODO probably there should be an API for registering
-      ;; such references in a non-backend-specific way, and move
-      ;; this into genesis.l
-      (label 'genesis/*globals*))
+        ;; if we don't ensure that the genesis/*globals* exists as
+        ;; a (future) label before the first use site is compiled
+        ;; then it'll be emitted as an unresolved reference for the
+        ;; runtime linker to resolve when the binary starts.
+        ;;
+        ;; TODO probably there should be an API for registering
+        ;; such references in a non-backend-specific way, and move
+        ;; this into genesis.l
+        (label 'genesis/*globals*))
+      )
 
     ;; Make space for the ELF header; it will be emitted as the final step.
     (.i8/times 0 +ehdr-size+)
@@ -915,7 +818,7 @@
           ;; (emit-comment 1 "defn "name)
           (verbosity 1 (warn name ", "))
           (let ((lower (compile-definition value name -c-)))
-            (when lower
+            (when (and lower (feature with-upper-realm))
               (genesis/define-lower (car lower) (cdr lower)))))))
     (verbosity 1 (warn "\n"))
 
@@ -923,8 +826,9 @@
     (with-current-segment 'bss
       (label! 'read-only-space-end))
 
-    (with-current-segment 'genesis
-      (emit-genesis -c-))
+    (when (feature with-upper-realm)
+      (with-current-segment 'genesis
+        (emit-genesis -c-)))
 
     (when-feature relocatable-elf
       (finalize-relocatable-emission -c- machine-type reloc-type glob-dat-type))

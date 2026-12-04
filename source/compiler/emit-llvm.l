@@ -1434,97 +1434,8 @@
     (list-do digit digits
       (print digit))))
 
-(define llvm/genesis-word-type "")
-(define llvm/genesis-start 0)
-(define llvm/genesis-limit 0)
-(define llvm/genesis-first? true)
-
-(define-function llvm/genesis/cell-prefix ()
-  (if llvm/genesis-first?
-      (set llvm/genesis-first? ())
-    (print ",\n")))
-
-(define-function llvm/genesis/raw-cell (offset)
-  (llvm/genesis/cell-prefix)
-  (print llvm/genesis-word-type " ")
-  (if (= 64 (target-value target/cell-size/bits))
-      (llvm/print-u64 (genesis/load-i32 offset)
-                      (genesis/load-i32 (+ offset 4)))
-    (print (bitwise-and (genesis/cell-at offset 0) 0xffffffff))))
-
-(define-function llvm/genesis/pointer-cell (value offset)
-  (if (and (<= llvm/genesis-start value)
-           (<= value llvm/genesis-limit)
-           (= 0 (bitwise-and value (- target/cell-size/bytes 1))))
-      (begin
-        (llvm/genesis/cell-prefix)
-        (print llvm/genesis-word-type " ptrtoint (ptr getelementptr (i8, ptr "
-               (GLOBAL 'heap-image-start) ", i64 "
-               (- value llvm/genesis-start) ") to " llvm/genesis-word-type ")"))
-    (llvm/genesis/raw-cell offset)))
-
-(define-function llvm/genesis/code-cell (label)
-  (llvm/genesis/cell-prefix)
-  (print llvm/genesis-word-type " ptrtoint (ptr " label " to "
-         llvm/genesis-word-type ")"))
-
-(define-function emit-genesis ()
-  (assert (target-value target/little-endian?)
-          "LLVM genesis: only little-endian targets are supported")
-  ;; genesis-late.l hooks in here; must run before the chain is laid out.
-  (eval-in-genesis '(genesis-late-hook))
-  (let* ((start		genesis/heap-start)
-         (limit		(genesis/limit))
-         (end			(+ limit +genesis-slack+))
-         (cell		target/cell-size/bytes)
-         (cells		(/ (- end start) cell))
-         (header-size		(genesis-value size-of-<header>))
-         (code-pointers	(array (+ 1 (/ (- limit start) cell)))))
-    (assert (= 0 (bitwise-and (- end start) (- cell 1))))
-    (set llvm/genesis-word-type
-         (concat-strings "i" (integer->string
-                              (target-value target/cell-size/bits))))
-    (set llvm/genesis-start start)
-    (set llvm/genesis-limit limit)
-    (set llvm/genesis-first? true)
-    (list-do entry llvm/genesis-code-pointers
-      (set (array-at code-pointers (/ (- (car entry) start) cell))
-           (cdr entry)))
-    (genesis/clip-tail!)
-    (print (GLOBAL 'heap-image-start) " = global [" cells " x %word] [\n")
-    (list-do header (genesis/chain)
-      (let* ((size	(genesis/cell-at header 1))
-             (flags	(genesis/cell-at header 2))
-             (payload	(+ header header-size)))
-        ;; The chain itself is the source of truth for the ring.
-        (llvm/genesis/pointer-cell (genesis/cell-at header 0) header)
-        (for (j 1 (/ header-size cell))
-          (llvm/genesis/raw-cell (+ header (* j cell))))
-        (if (zero? (bitwise-and flags (genesis-value <header>-flags/opaque)))
-            (for (j 0 (/ size cell))
-              (let* ((offset	(+ payload (* j cell)))
-                     (code-pointer	(array-at code-pointers
-                                                   (/ (- offset start) cell))))
-                (if code-pointer
-                    (llvm/genesis/code-cell code-pointer)
-                  (llvm/genesis/pointer-cell (genesis/cell-at offset 0) offset))))
-          (for (j 0 (/ size cell))
-            (llvm/genesis/raw-cell (+ payload (* j cell)))))))
-    (println "]")
-    (print (GLOBAL 'read-only-space-end) " = alias [0 x i8], ptr "
-           (GLOBAL 'heap-image-start) "\n")
-    (print (GLOBAL 'static-space-start) " = alias [0 x i8], ptr "
-           (GLOBAL 'heap-image-start) "\n")
-    (print (GLOBAL 'static-space-end) " = alias [0 x i8], ptr "
-           "getelementptr (i8, ptr " (GLOBAL 'heap-image-start) ", i64 "
-           (- limit start) ")\n")
-    (print (GLOBAL 'heap-image-end) " = alias [0 x i8], ptr "
-           "getelementptr (i8, ptr " (GLOBAL 'heap-image-start) ", i64 "
-           (- end start) ")\n")
-    (let ((globals (genesis/cell->host (eval-in-genesis 'genesis/*globals*))))
-      (print (GLOBAL 'genesis/*globals*) " = alias [0 x i8], ptr "
-             "getelementptr (i8, ptr " (GLOBAL 'heap-image-start) ", i64 "
-             (- globals start) ")\n"))))
+;; Defined in genesis-llvm.l, loaded after the backend.
+(define emit-genesis)
 
 (define-function compile-env (env -c-)
   (verbosity 1
@@ -1558,13 +1469,14 @@
         (emit-comment 1 "defn "name)
         (verbosity 1 (warn name ", "))
         (let ((lower (compile-definition value name -c-)))
-          (when lower
+          (when (and lower (feature with-upper-realm))
             (genesis/define-lower (car lower) (cdr lower)))))))
   (verbosity 1 (warn "\n"))
 
   (emit-gen-buffer -c-)
 
-  (emit-genesis))
+  (when (feature with-upper-realm)
+    (emit-genesis)))
 
 (define-function run-compiler (env output-path)
   (with-open-stream (stream output-path "w")

@@ -37,16 +37,18 @@
 ;; half creates the genesis env and the shims, then the target half runs
 ;; in that env. Both stage-0 and the later stages load it, so its type
 ;; registration is identical everywhere.
-(load "source/evaluator/genesis-setup.l")
+(when (feature with-upper-realm)
+  (load "source/evaluator/genesis-setup.l"))
 
 ;; genesis.l runs in the genesis env, so its LOAD goes through the
 ;; genesis env's shim, which does not record into the host's
 ;; *load-history*. Record it here, or a changed genesis.l would not
 ;; trigger a rebuild.
 ;; TODO FIXME this doesn't print the file being loaded
-(let ((filename "source/evaluator/genesis.l"))
-  (eval-in-genesis `(load ,filename))
-  (push *load-history* filename))
+(when (feature with-upper-realm)
+  (let ((filename "source/evaluator/genesis.l"))
+    (eval-in-genesis `(load ,filename))
+    (push *load-history* filename)))
 
 ;; The normalized target/arch values each backend can emit for. A new
 ;; arch in setup-target.l must be paired with the backends implementing

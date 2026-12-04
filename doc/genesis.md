@@ -139,10 +139,12 @@ The base compiler and the genesis overrides split literal emission.
 | `<long>` | no `compile-object` method; raw literals use `compile <long>` | boxed target `<long>` in the genesis |
 | `<expr>` | bare code label | `<lower/function>` in the genesis |
 
-The overrides are `genesis-elf.l` and `genesis-llvm.l`, loaded by
-`run-compiler.l` only when `(feature with-upper-realm)` is true.
+The image emission and the overrides live in `genesis-elf.l` and
+`genesis-llvm.l`, loaded by `run-compiler.l` only when
+`(feature with-upper-realm)` is true.
 `compile-definition` returns `(name . lower)` for `<expr>`, and the
-`compile-env` loops call `genesis/define-lower`.
+`compile-env` loops call `genesis/define-lower` when the upper realm is
+on.
 
 `genesis/reference` is the single backend hook: strings, symbols and
 function objects all use it, so the literal path has one operand
@@ -152,4 +154,6 @@ construction per backend.
 
 The flag names the whole upper realm, not only the literal overrides.
 With it off the target gets no GC, no `*globals*`, no environments and
-no genesis: only machine code and data-segment literals.
+no genesis: only machine code and data-segment literals. The compiler
+tests are disabled until the raw (no-VM) compiler exists; the bootstrap
+covers the genesis path.

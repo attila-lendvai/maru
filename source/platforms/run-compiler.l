@@ -2,8 +2,8 @@
 
 ;; this whole file is just a load-order KLUDGE waiting to be cleaned up...
 
-;; The genesis literal overrides redefine a few compiler functions so
-;; that literals are emitted as valid GC objects into the genesis image.
+;; The genesis files carry the image emission and the literal
+;; overrides.
 (when (feature with-upper-realm)
   (eval-in-host
    '(case *compiler-backend*
@@ -19,9 +19,10 @@
     ;; The target env is loaded, so the vm-function registry exists. The
     ;; late phase needs both it and the lower env; create the env first,
     ;; then load the hook before compilation fills the env.
-    (genesis/create-lower-env)
-    (eval-in-genesis '(load (quote "source/evaluator/genesis-late.l")))
-    (set *load-history* (cons "source/evaluator/genesis-late.l" *load-history*))
+    (when (eval-in-slave 'feature/with-upper-realm)
+      (genesis/create-lower-env)
+      (eval-in-genesis '(load (quote "source/evaluator/genesis-late.l")))
+      (set *load-history* (cons "source/evaluator/genesis-late.l" *load-history*)))
     (run-compiler ,*target-env* output-file)
     (with-open-stream (stream (concat-string output-file ".dep") "w")
       (dump-all  stream (concat-list ',*load-history* *load-history*))

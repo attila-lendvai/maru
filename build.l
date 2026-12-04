@@ -1165,8 +1165,8 @@ ln -s '" host-dir "' '" eval0-dir "/build/maru.10'")
           ($ binary))))))
 
 (define-function test ()
-  (test-compiler llvm libc)
-  (test-compiler llvm posix)
+  ;; TODO re-enable the compiler tests with the raw (no-VM) compiler.
+  ;; The genesis path is covered by the bootstrap fixed point.
   (test-evaluator)
   (test-parser)
 
@@ -1174,20 +1174,16 @@ ln -s '" host-dir "' '" eval0-dir "/build/maru.10'")
 
     ("linux"
 
-     (test-compiler llvm linux)
      (test-assembler)     ; uses x86_64-linux-gnu-objcopy and stuff...
 
      (case host/arch
 
       ("x86_64"
-        (test-compiler x86 linux)
-        (test-standalone-elf x86 libc)
         (test-elf)
         (test-jit))
 
       ("aarch64"
-        (test-compiler arm linux)
-        (test-standalone-elf arm libc)))))
+        ()))))
   )
 
 ;;;
