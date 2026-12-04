@@ -670,7 +670,7 @@
 ;; One label per genesis object: interning dedupes, so a literal symbol
 ;; can register the same offset twice.
 (define-function genesis/register-label (offset label-name)
-  (let ((index (/ (- offset genesis/heap-start) genesis/cell-bytes)))
+  (let ((index (/ (- offset genesis/heap-start) target/cell-size/bytes)))
     (let ((existing (array-at genesis/labels index)))
       ;; returns the ensured label object
       (or existing
@@ -683,7 +683,7 @@
   (set genesis/code-pointer-count (+ genesis/code-pointer-count 1))
   (set (array-at genesis/code-pointers
                  (/ (- offset genesis/heap-start)
-                    genesis/cell-bytes))
+                    target/cell-size/bytes))
        label))
 
 ;; A literal symbol: interning dedupes, so the same name in two places
@@ -715,7 +715,7 @@
   ;; genesis-late.l hooks in here; must run before the chain is laid out.
   (eval-in-genesis '(genesis-late-hook))
   (let* ((header-size	(genesis-value size-of-<header>))
-         (cell-bytes	genesis/cell-bytes)
+         (cell-bytes	target/cell-size/bytes)
          (chunks	(genesis/chain))
          (start	(current-laddress))
          (limit	(genesis/limit))

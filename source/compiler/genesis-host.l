@@ -38,11 +38,11 @@
 (define genesis/region-size (* 4 1024 1024))
 (define genesis/region-end  (+ genesis/heap-start genesis/region-size))
 
-(define genesis/target-64-bit? (= 64 (eval-in-slave 'target/cell-size/bits)))
+(define genesis/target-64-bit? (= 64 (slave-value target/cell-size/bits)))
 (define genesis/growth-cursor genesis/region-end)
-(define genesis/cell-bytes (if genesis/target-64-bit? 8 4))
-;; A 32-bit host cannot carry a 64-bit target's cells; that combination
-;; is not supported.
+
+;; TODO this is kludgey. why only this one, etc...
+(define-constant target/cell-size/bytes (target-value target/cell-size/bytes))
 
 (define genesis/block (let ((blk (memory-block genesis/capacity)))
                         ;; grow the block's logical size to its
@@ -270,8 +270,8 @@
     (set-i32-at genesis/block offset (bitwise-and value 0xffffffff))))
 
 (define-function genesis/acquire (size)
-  (let* ((size	(bitwise-and (+ size (- genesis/cell-bytes 1))
-                              (- genesis/cell-bytes)))
+  (let* ((size	(bitwise-and (+ size (- target/cell-size/bytes 1))
+                              (- target/cell-size/bytes)))
          (start	genesis/growth-cursor)
          (end	(+ start size)))
     (unless (<= end genesis/capacity)
@@ -314,7 +314,7 @@
           (is <target-cell> base)
           (is <long> base))
       (genesis/read-cell (+ (genesis/cell->host base)
-                            (* (genesis/cell->host index) genesis/cell-bytes)))
+                            (* (genesis/cell->host index) target/cell-size/bytes)))
     (genesis/host-oop-at base index)))
 
 (define-function genesis/set-oop-at (base index value)
@@ -322,7 +322,7 @@
           (is <target-cell> base)
           (is <long> base))
       (let ((offset (+ (genesis/cell->host base)
-                       (* (genesis/cell->host index) genesis/cell-bytes))))
+                       (* (genesis/cell->host index) target/cell-size/bytes))))
         (typecase value
           (<genesis-oop>	(genesis/write-long offset (<genesis-oop>-offset value)))
           (<target-cell>	(genesis/write-cell offset value))
@@ -351,7 +351,7 @@
   (let ((offset (genesis/cell->host base))
         (i 0))
     (while (< i count)
-      (genesis/write-long (+ offset (* i genesis/cell-bytes)) 0)
+      (genesis/write-long (+ offset (* i target/cell-size/bytes)) 0)
       (incr i))))
 
 ;; The platform's move-* are memmove: an overlapping move must copy
@@ -360,7 +360,7 @@
 (define-function genesis/copy-cells (from to count)
   (let ((src (genesis/cell->host from))
         (dst (genesis/cell->host to))
-        (step genesis/cell-bytes))
+        (step target/cell-size/bytes))
     (cond
       ((< dst src)
        (for (i 0 count)
@@ -383,7 +383,7 @@
          (genesis/store-i8 (+ dst i) (genesis/load-i8 (+ src i))))))))
 
 (define-function genesis/cell-at (offset cell-index)
-  (let* ((address	(+ offset (* cell-index genesis/cell-bytes)))
+  (let* ((address	(+ offset (* cell-index target/cell-size/bytes)))
          (lo		(genesis/load-i32 address)))
     (if genesis/target-64-bit?
         (let ((hi (genesis/load-i32 (+ address 4))))
@@ -473,7 +473,7 @@
     (and (<= genesis/heap-start header)
          (< header genesis/capacity)
          (< offset genesis/capacity)
-         (= 0 (bitwise-and offset (- genesis/cell-bytes 1)))
+         (= 0 (bitwise-and offset (- target/cell-size/bytes 1)))
          (not (zero? (bitwise-and
                       (genesis/cell-at header genesis/header-flags-index)
                       genesis/header-flags/used)))
@@ -497,7 +497,7 @@
          ((zero? raw)
           genesis/nil-type)
          ;; <long> is the only tagged immediate type here.
-         ((not (zero? (bitwise-and raw (- genesis/cell-bytes 1))))
+         ((not (zero? (bitwise-and raw (- target/cell-size/bytes 1))))
           genesis/long-type)
          (else
           (or (genesis/header-type-object obj)
@@ -560,4 +560,4 @@
 (define-function genesis/clip-tail! ()
   (let ((size (- +genesis-slack+ (genesis-value size-of-<header>))))
     (assert (< 0 size) "genesis: the slack does not hold a free chunk header")
-    (genesis/write-long (+ (genesis/limit) genesis/cell-bytes) size)))
+    (genesis/write-long (+ (genesis/limit) target/cell-size/bytes) size)))

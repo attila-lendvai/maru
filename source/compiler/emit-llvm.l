@@ -1455,7 +1455,7 @@
 (define-function llvm/genesis/pointer-cell (value offset)
   (if (and (<= llvm/genesis-start value)
            (<= value llvm/genesis-limit)
-           (= 0 (bitwise-and value (- genesis/cell-bytes 1))))
+           (= 0 (bitwise-and value (- target/cell-size/bytes 1))))
       (begin
         (llvm/genesis/cell-prefix)
         (print llvm/genesis-word-type " ptrtoint (ptr getelementptr (i8, ptr "
@@ -1476,7 +1476,7 @@
   (let* ((start		genesis/heap-start)
          (limit		(genesis/limit))
          (end			(+ limit +genesis-slack+))
-         (cell		genesis/cell-bytes)
+         (cell		target/cell-size/bytes)
          (cells		(/ (- end start) cell))
          (header-size		(genesis-value size-of-<header>))
          (code-pointers	(array (+ 1 (/ (- limit start) cell)))))
