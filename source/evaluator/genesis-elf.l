@@ -11,11 +11,11 @@
 ;;; label plumbing lives here, in the ELF backend.
 (define-function genesis/string-literal (str)
   (let ((oop (genesis/string str)))
-    (genesis/register-label (<genesis-oop>-offset oop) ())))
+    (genesis/register-label (genesis/object-offset oop) ())))
 
 (define-function emit-object/<lower/function> (name entry-label -c-)
   (let* ((name-offset (if (and name (feature track-expr-names))
-                          (<genesis-oop>-offset
+                          (genesis/object-offset
                            (genesis/string (symbol->string name)))
                         0))
          (offset (genesis/cell->host

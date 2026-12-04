@@ -20,7 +20,7 @@
     (let* ((name-oop	(when (and name emit-name?)
                               (genesis/string (symbol->string name))))
            (name-offset	(if name-oop
-                                (<genesis-oop>-offset name-oop)
+                                (genesis/object-offset name-oop)
                               0))
            (object	(eval-in-genesis `(genesis/function ,name-offset)))
            (offset	(genesis/cell->host object))
@@ -43,14 +43,14 @@
      (let* ((oop	(genesis/wrap-oop
                          (eval-in-genesis `(box <long> ,self))
                          (eval-in-slave '<long>)))
-            (alias	(emit/genesis-alias (<genesis-oop>-offset oop))))
+            (alias	(emit/genesis-alias (genesis/object-offset oop))))
        (CONSTANT alias))))
 
   (else (error "compile-object: unexpected slave representation for <long>")))
 
 (define-method compile-object <string> (-c-)
   (let* ((oop		(genesis/string self))
-         (alias		(emit/genesis-alias (<genesis-oop>-offset oop))))
+         (alias		(emit/genesis-alias (genesis/object-offset oop))))
     (CONSTANT alias)))
 
 ;;;

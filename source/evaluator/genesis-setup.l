@@ -22,6 +22,24 @@
 ;;; and the debug hooks are shimmed. Collection never runs here.
 
 ;;;
+;;; Compiler API
+;;;
+;;; The compiler and the genesis literal overrides use only these; the
+;;; sections below implement them.
+;;;
+;;;   bridge      (eval-in-genesis form), (genesis-value form)
+;;;   construct   (genesis/string str), (genesis/symbol str),
+;;;               (genesis/function name-offset) [genesis.l]
+;;;   handles     <genesis-oop>, (genesis/object-offset oop),
+;;;               (genesis/cell->host value), genesis/heap-start,
+;;;               target/cell-size/bytes
+;;;   lower env   (genesis/create-lower-env),
+;;;               (genesis/define-lower name value)
+;;;   image       (genesis/chain), (genesis/limit), (genesis/clip-tail!),
+;;;               (genesis/cell-at offset index), (genesis/load-i8 offset),
+;;;               (genesis/load-i32 offset)
+
+;;;
 ;;; configuration
 ;;;
 
@@ -81,6 +99,11 @@
 ;; object, so source-level IS forms can dispatch on it without reading
 ;; the genesis heap.
 (define-record <genesis-oop> () (offset type))
+
+;; The payload byte offset of a genesis object. Compiler code uses this
+;; instead of the handle's slot.
+(define-function genesis/object-offset (oop)
+  (<genesis-oop>-offset oop))
 
 ;; Addresses, indices and counts are small enough to fit the low half
 ;; of a two-cell <i64>.

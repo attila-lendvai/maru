@@ -780,7 +780,7 @@
 
 (define-function genesis/symbol-literal (str)
   (let* ((oop	(genesis/symbol str))
-         (alias	(emit/genesis-alias (<genesis-oop>-offset oop))))
+         (alias	(emit/genesis-alias (genesis/object-offset oop))))
     alias))
 
 (define-method compile-object <symbol> (-c-)

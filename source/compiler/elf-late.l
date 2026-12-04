@@ -690,7 +690,7 @@
 ;; must share the one label.
 (define-function genesis/symbol-literal (str)
   (let ((oop   (genesis/symbol str)))
-    (genesis/register-label (<genesis-oop>-offset oop) ())))
+    (genesis/register-label (genesis/object-offset oop) ())))
 
 (define-method compile-object <symbol> (-c-)
   (GLOBAL-ADDR (genesis/symbol-literal (symbol->string self))))
