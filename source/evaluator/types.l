@@ -161,6 +161,7 @@
 
 ;; KLUDGE the 32-bit mask written as 0xffffffff on a 32-bit host reads that
 ;; literal as -1. this way it's identical on every host.
+;; TODO maybe instantiate somehow an <u32> inline instead of this?
 (define-function %i32-mask ()
   (- (arithmetic-shift 1 32) 1))
 

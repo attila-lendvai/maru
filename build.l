@@ -1145,6 +1145,7 @@ ln -s '" host-dir "' '" eval0-dir "/build/maru.10'")
 ;; write-standalone-elf-to-stream end to end (ld.so loads the artifact
 ;; through PT_INTERP). See the guarded FFI redefinitions in
 ;; compiler-tests-upper.l that make the artifact bootable.
+;; TODO cleanup
 (define-function test-standalone-elf args
   (debug-log "test-standalone-elf is starting")
   (let ((backend  (or (pop args) default-backend))

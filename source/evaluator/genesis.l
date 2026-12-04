@@ -258,6 +258,7 @@
   ((<form>-function genesis/original-unbox) env type-name obj))
 
 (define-function genesis/unbox-long (value)
+  ;; FIXME this inlines assumptions about the host long representation
   (if (genesis/target-cell? value)
       (arithmetic-shift (genesis/cell->host value) (- genesis/long-tag-width))
     (arithmetic-shift value (- genesis/long-tag-width))))
@@ -275,6 +276,7 @@
 ;;; gc/allocate receives type objects from the constructors (compiled
 ;;; code passes their slave ids instead). Normalize above the shim.
 
+;; TODO delme
 (define-function genesis/type->id (type)
   (if (is <long> type) type (<type>-slave-id type)))
 
