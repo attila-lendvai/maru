@@ -406,7 +406,7 @@
   (define-function compile-call-to-<lower/function> (-c-)
     ;; TODO assert the type to be <lower/function>
     ;; TODO assert nr of args = params
-    (when (feature emit-with-object-headers)
+    (when (feature with-upper-realm)
       ;; i.e. this is a full <lower/function> object. when the
       ;; feature is disabled then it's just a raw function pointer to
       ;; be called.

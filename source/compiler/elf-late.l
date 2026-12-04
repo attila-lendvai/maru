@@ -164,7 +164,7 @@
       (emit LOAD
             (GLOBAL-ADDR
              ;; A maru definition resolves to its code label: under
-             ;; emit-with-object-headers the plain name binds the
+             ;; with-upper-realm the plain name binds the
              ;; closure cell in .data (genesis-elf.l), which sits above
              ;; some literals and must not be the lower bound. A
              ;; compiler-declared location (the image bounds) is a label

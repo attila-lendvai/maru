@@ -44,7 +44,7 @@
 (define-form comment-features ()
   `(emit-comment 0 "features: "
                  ,@(features->print-forms
-                    '(emit-with-object-headers
+                    '(with-upper-realm
                       redefinable-functions-in-target
                       strict-semantics-for-compiled-set
                       profiler

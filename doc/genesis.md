@@ -140,7 +140,7 @@ The base compiler and the genesis overrides split literal emission.
 | `<expr>` | bare code label | `<lower/function>` in the genesis |
 
 The overrides are `genesis-elf.l` and `genesis-llvm.l`, loaded by
-`run-compiler.l` only when `(feature emit-with-object-headers)` is true.
+`run-compiler.l` only when `(feature with-upper-realm)` is true.
 `compile-definition` returns `(name . lower)` for `<expr>`, and the
 `compile-env` loops call `genesis/define-lower`.
 
@@ -150,7 +150,6 @@ construction per backend.
 
 ## Phase 2
 
-The feature will become `with-upper-realm` and gate the whole upper
-realm, not only the literal overrides. With it off the target gets no
-GC, no `*globals*`, no environments and no genesis: only machine code
-and data-segment literals.
+The flag names the whole upper realm, not only the literal overrides.
+With it off the target gets no GC, no `*globals*`, no environments and
+no genesis: only machine code and data-segment literals.

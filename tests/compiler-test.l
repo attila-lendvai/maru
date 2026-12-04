@@ -6,7 +6,7 @@
 ;;;
 
 (eval-in-slave '(begin
-                 (set (feature emit-with-object-headers) false)
+                 (set (feature with-upper-realm) false)
                  (set (feature redefinable-functions-in-target) false)))
 ;;(eval-in-host  '(set *compiler-verbosity* 10))
 

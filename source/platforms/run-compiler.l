@@ -4,7 +4,7 @@
 
 ;; The genesis literal overrides redefine a few compiler functions so
 ;; that literals are emitted as valid GC objects into the genesis image.
-(when (feature emit-with-object-headers)
+(when (feature with-upper-realm)
   (eval-in-host
    '(case *compiler-backend*
      (("x86" "arm")

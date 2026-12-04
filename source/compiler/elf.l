@@ -14,7 +14,7 @@
 (define-constant +function-alignmet+ 16)
 
 (define-function closure-code-label-desig (name)
-  (if (feature emit-with-object-headers)
+  (if (feature with-upper-realm)
       (concat-symbol name '.code)
     name))
 

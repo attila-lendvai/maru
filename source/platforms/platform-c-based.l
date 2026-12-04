@@ -65,10 +65,10 @@
     ((is <string> obj)
      `(C-string ,obj))
     ;; FIXME WTF is going on here? can't use (feature
-    ;; emit-with-object-headers) directly, because it evaluates to
+    ;; with-upper-realm) directly, because it evaluates to
     ;; false. but how? only the slave env should have that variable
     ;; defined, and it's true while compiling eval.l
-    ((eval '(feature emit-with-object-headers))
+    ((eval '(feature with-upper-realm))
       `(%string->C-string ,obj))
     (else obj)))
 

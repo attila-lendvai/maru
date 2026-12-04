@@ -104,7 +104,7 @@
                      (string->C-string ,str) ,(string-length str)))
     (else
      ;; FIXME why do i need the eval?
-     `(let ((cstr ,(if (eval '(feature emit-with-object-headers))
+     `(let ((cstr ,(if (eval '(feature with-upper-realm))
                        `(string->C-string ,str)
                      str)))
         (syscall linux/SYS_write linux/STDERR_FILENO cstr (C-string-length cstr))))))

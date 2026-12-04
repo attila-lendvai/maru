@@ -515,17 +515,17 @@
   ((LITERAL long)		(println "	"$reg1" = inttoptr %word "$1" to %oop"))
   ((STACK-CELL _)		(println "	"$reg1" = load %oop, %oop* "$1))
   ((GLOBAL _)			(println "	"$reg1" = load %oop, %oop* "$1))
-  ((GLOBAL string)		(if (feature emit-with-object-headers)
+  ((GLOBAL string)		(if (feature with-upper-realm)
                                     (emit/object-reference $reg1 $1)
                                   (println "	"$reg1" = load %oop, %oop* "$1)))
   ((GLOBAL expr)		(if (feature redefinable-functions-in-target)
                                     (println "	"$reg1" = load %oop, %oop* "$1) ; this could be a call-next-method
-                                  (if (feature emit-with-object-headers)
+                                  (if (feature with-upper-realm)
                                       (emit/object-reference $reg1 $1)
                                     (println "	"$reg1" = getelementptr %oop, %oop* "$1", %word 0"))))
   ;; literals: closures, strings
   ((CSTRING _)			(println "	"$reg1" = bitcast ptr "$1" to %oop"))
-  ((CONSTANT _)			(if (feature emit-with-object-headers)
+  ((CONSTANT _)			(if (feature with-upper-realm)
                                     (emit/object-reference $reg1 $1)
                                   ;; just an alias to set the output value
                                   (println "	"$reg1" = bitcast ptr "$1" to %oop")))
@@ -932,7 +932,7 @@
   (define-function compile-call-to-<lower/function> (arg-regs -c-)
     ;; TODO assert the type to be <lower/function>
     ;; TODO assert nr of args = params
-    (when (feature emit-with-object-headers)
+    (when (feature with-upper-realm)
       ;; i.e. this is a full <lower/function> object. when the
       ;; feature is disabled then it's just a raw function pointer to
       ;; be called.

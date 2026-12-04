@@ -242,7 +242,7 @@
   ;; because they get encoded into the build output path.
   ;; Candidates:
   ;;  - ld.so but that gets set in effective-ld.so, leading to recompiles
-  '(profiler elf-emission-type C-obj/static-linking? eval0-binary))
+  '(profiler with-upper-realm elf-emission-type C-obj/static-linking? eval0-binary))
 
 (define-function save-dep-vars (output-file variables)
   (let ((result ()))
@@ -419,6 +419,10 @@
 (define eval0-binary ())
 
 (define profiler	false)
+
+;; Compile the target with the Maru VM (GC, environments, *globals* and
+;; the genesis). The no-VM mode is still being built out.
+(define with-upper-realm	true)
 
 (define clang		"clang $LDFLAGS")
 (define strip		"llvm-strip --remove-section=.note.gnu.build-id")
@@ -689,6 +693,7 @@ git branch --quiet --track "*previous-stage*" remotes/origin/"*previous-stage*)
                  (target/abi		,target/abi)
                  (target/platform		,(<platform>-name platform))
                  (feature/profiler/build	,(to-string profiler))
+                 (with-upper-realm	,(to-string with-upper-realm))
                  (+ld.so-path+		,(effective-ld.so))
                  (elf-emission-type	,(elf-emission-type/effective platform))
                  )))

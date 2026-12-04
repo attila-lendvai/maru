@@ -55,7 +55,7 @@
 ;;;
 ;;; Function calls
 ;;;
-;;; They depend on (feature emit-with-object-headers), hence they are
+;;; They depend on (feature with-upper-realm), hence they are
 ;;; here.
 
 ;; TODO should this also go through the COMPILE-OBJECT selector? but

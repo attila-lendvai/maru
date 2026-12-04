@@ -489,7 +489,7 @@
     ;; TODO assert nr of args = params
     ;; Load fn ptr into X16, NOT X0, because X0 holds arg1
     (emit MOVE $ op/X16)
-    (when (feature emit-with-object-headers)
+    (when (feature with-upper-realm)
       ;; LOAD-CELL: load data[program-code-slot] from the object
       (if (= 0 program-code-byte-offset)
           (LDR X16 X16 0)
@@ -689,7 +689,7 @@
 (define-method compile-call-to <STACK-CELL> (op -c-)
   ;; Load fn ptr into X16, NOT X0, because X0 is arg 1 (already set up)
   (LDUR X16 FP (<STACK-CELL>-offset self))
-  (when (feature emit-with-object-headers)
+  (when (feature with-upper-realm)
     (LDR X16 X16 (* (slave-value (record/slot-index <lower/function> 'program-code)) 8)))
   (emit CALL op/X16)
   ())
@@ -697,7 +697,7 @@
 (define-method compile-call-to <R64> (op -c-)
   ;; Move fn ptr to X16 to avoid clobbering arg 1 in X0
   (emit MOVE self op/X16)
-  (when (feature emit-with-object-headers)
+  (when (feature with-upper-realm)
     (LDR X16 X16 (* (slave-value (record/slot-index <lower/function> 'program-code)) 8)))
   (emit CALL op/X16)
   ())
