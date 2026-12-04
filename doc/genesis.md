@@ -154,6 +154,6 @@ construction per backend.
 
 The flag names the whole upper realm, not only the literal overrides.
 With it off the target gets no GC, no `*globals*`, no environments and
-no genesis: only machine code and data-segment literals. The compiler
-tests are disabled until the raw (no-VM) compiler exists; the bootstrap
-covers the genesis path.
+no genesis: only machine code and data-segment literals. The raw
+(no-VM) compiler test is `tests/compiler-tests.l`; the genesis
+compiler tests stay disabled, and the bootstrap covers that path.

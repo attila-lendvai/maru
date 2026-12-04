@@ -1,8 +1,7 @@
 ;;; -*- mode: lisp; coding: us-ascii -*-
 ;;;
-;;; Tests for the compiler backends.
-;;;
-;;; This file is compiled the same way as eval.l is compiled.
+;;; Raw compiler tests: no upper realm, no genesis, no GC. Only the
+;;; platform layer, raw cells, C strings and data-segment literals.
 ;;;
 
 (eval-in-slave '(begin
@@ -235,104 +234,6 @@
       (cell-at (address-of x) 0))
   42)
 
-;; The genesis holds the objects the builder creates: string literals,
-;; their opaque <data> bodies, <lower/function> objects, and the initial
-;; symbol table (envs, arrays, symbols, exprs). These are the ids the
-;; target's constructors stamp into the headers.
-(define-constant +genesis/data-type-id+		(<type>-slave-id <data>))
-(define-constant +genesis/string-type-id+	(<type>-slave-id <string>))
-(define-constant +genesis/lower-function-type-id+
-  (<type>-slave-id <lower/function>))
-(define-constant +genesis/fixed-type-id+	(<type>-slave-id <fixed>))
-(define-constant +genesis/env-type-id+		(<type>-slave-id <env>))
-(define-constant +genesis/array-type-id+	(<type>-slave-id <array>))
-(define-constant +genesis/oop-vector-type-id+	(<type>-slave-id <oop-vector>))
-(define-constant +genesis/symbol-type-id+	(<type>-slave-id <symbol>))
-(define-constant +genesis/expr-type-id+		(<type>-slave-id <expr>))
-(define-constant +genesis/variable-type-id+	(<type>-slave-id <variable>))
-
-;; The header size in bytes, canary slot included.
-(define-constant +genesis/header-bytes+
-  (* (if-at-expand (feature object-canary) 5 4) target/cell-size/bytes))
-
-;; A quoted symbol names the interned <symbol> the genesis carries: the
-;; same name is one object, a different name is another, and the name
-;; slot points at a <string> holding the bytes.
-
-(define global-symbol 'foo)
-
-(define-test compile/quote/symbol/1
-    (if (= 'foo 'foo) 1 0)
-  1)
-
-(define-test compile/quote/symbol/2
-    (if (= 'foo 'bar) 1 0)
-  0)
-
-(define-test compile/quote/symbol/3
-    (char-at (cell-at (cell-at 'foo 0) 1) 0)
-  ?f)
-
-(define-test compile/quote/symbol/4
-    (cell-at (- 'foo +genesis/header-bytes+) 3)
-  +genesis/symbol-type-id+)
-
-(define-test compile/quote/symbol/5
-    (if (= global-symbol 'foo) 1 0)
-  1)
-
-;; The heap image holds pointers that the assembler bakes (ET_EXEC) or
-;; the loader relocates (c-obj, standalone). Walk its chunk chain up to
-;; the free chunk the image ends with: every link must stay inside the
-;; image, and every chunk must have one of the types the builder emits.
-;; A zero first cell means the image carries no chunk chain at all.
-(define-test compile/genesis/1
-    (let* ((first	(address-of-location 'heap-image-start))
-           (static-end	(address-of-location 'static-space-end))
-           (empty?	(= 0 (cell-at first 0)))
-           (chunk	first)
-           (count	0)
-           (ok		true))
-      (while (and ok (if empty? false (< count 100000))
-                  (if (= chunk static-end) false true))
-        (let ((next	(cell-at chunk 0))
-              (type	(cell-at chunk 3)))
-          (if (and (< chunk static-end)
-                   (< next (+ static-end 1))
-                   (or (= type +genesis/data-type-id+)
-                       (= type +genesis/string-type-id+)
-                       (= type +genesis/lower-function-type-id+)
-                       (= type +genesis/fixed-type-id+)
-                       (= type +genesis/env-type-id+)
-                       (= type +genesis/array-type-id+)
-                       (= type +genesis/oop-vector-type-id+)
-                       (= type +genesis/symbol-type-id+)
-                       (= type +genesis/expr-type-id+)
-                       (= type +genesis/variable-type-id+)))
-              (let ()
-                (incr count)
-                (set chunk next))
-            (set ok false))))
-      (if empty?
-          true
-        (and ok
-             (< 0 count)
-             (= chunk static-end)
-             ;; the first chunk is the root vector: <data>, used and
-             ;; opaque, one word per root (the builder starts with 32)
-             (= +genesis/data-type-id+ (cell-at first 3))
-             (= 3 (cell-at first 2))
-             (= (* 32 target/cell-size/bytes) (cell-at first 1))
-             ;; the trailing free chunk closes the ring and its payload
-             ;; reaches heap-image-end
-             (= first (cell-at static-end 0))
-             (= 0 (cell-at static-end 2))
-             (< 0 (cell-at static-end 1))
-             (= (address-of-location 'heap-image-end)
-                (+ static-end
-                   (+ +genesis/header-bytes+ (cell-at static-end 1)))))))
-  true)
-
 (define-test compile/address-of/2
     (let ((x 42))
       (set (cell-at (address-of x) 0) 43)
@@ -419,24 +320,6 @@
       ;; the compiler must not turn 40 into a literal, because let needs temp locations
       (+ y 2))
   42)
-
-(when-at-expand (feature redefinable-functions-in-target)
-  (define-function returns-42 ()
-    (return 42))
-
-  (define-function returns-43 ()
-    (return 43))
-
-  (define-function returner ()
-    (return -1))
-
-  (define-test compile/redefinable-functions-in-target/1
-      (let ((result 0))
-        (set returner returns-42)
-        (set result (returner))
-        (set returner returns-43)
-        (+ result (returner)))
-    85))
 
 (define-test compile/while/1
     (let ((x 5)

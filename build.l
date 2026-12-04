@@ -1130,7 +1130,7 @@ ln -s '" host-dir "' '" eval0-dir "/build/maru.10'")
   (let ((backend  (or (pop args) default-backend))
         (platform (or (pop args) default-platform)))
 
-    (let* ((input-file	"tests/compiler-test.l")
+    (let* ((input-file	"tests/compiler-tests.l")
            (output-name	"compiler-test")
            (stage0	(compile-maru/stage-0 backend platform))
            (host-dir	(pop stage0))
@@ -1144,12 +1144,12 @@ ln -s '" host-dir "' '" eval0-dir "/build/maru.10'")
 ;; phase, so this is the only automated target that exercises
 ;; write-standalone-elf-to-stream end to end (ld.so loads the artifact
 ;; through PT_INTERP). See the guarded FFI redefinitions in
-;; compiler-test.l that make the artifact bootable.
+;; compiler-tests-upper.l that make the artifact bootable.
 (define-function test-standalone-elf args
   (debug-log "test-standalone-elf is starting")
   (let ((backend  (or (pop args) default-backend))
         (platform (or (pop args) default-platform)))
-    (let* ((input-file	"tests/compiler-test.l")
+    (let* ((input-file	"tests/compiler-tests-upper.l")
            (output-name	"standalone-test")
            (stage0	(compile-maru/stage-0 backend platform))
            (host-dir	(pop stage0))
@@ -1165,10 +1165,11 @@ ln -s '" host-dir "' '" eval0-dir "/build/maru.10'")
           ($ binary))))))
 
 (define-function test ()
-  ;; TODO re-enable the compiler tests with the raw (no-VM) compiler.
-  ;; The genesis path is covered by the bootstrap fixed point.
+  ;; The genesis path is covered by the bootstrap fixed point; the
+  ;; compiler tests only cover the raw (no-VM) mode for now.
   (test-evaluator)
   (test-parser)
+  (test-compiler llvm posix)
 
   (case host/os
 
@@ -1179,11 +1180,12 @@ ln -s '" host-dir "' '" eval0-dir "/build/maru.10'")
      (case host/arch
 
       ("x86_64"
+        (test-compiler x86 linux)
         (test-elf)
         (test-jit))
 
       ("aarch64"
-        ()))))
+        (test-compiler arm linux)))))
   )
 
 ;;;
