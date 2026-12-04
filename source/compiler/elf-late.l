@@ -10,7 +10,7 @@
 (define expr-queue ())
 
 (define-function compiled-expr-wrapper (name entry-point -c-)
-  (cons entry-point ()))
+  (cons (GLOBAL-ADDR entry-point) ()))
 
 ;; even when emitting is deferred into the queue we still create,
 ;; register, and return a label. it gets its value set when the queue
@@ -38,8 +38,7 @@
             (emit-expr-code expr entry-point -c-)))))
 
     ;; TODO this compiled-expr-wrapper thing is calling for a cleanup...
-    (let ((compiled (compiled-expr-wrapper name entry-point -c-)))
-      (cons (GLOBAL-ADDR (car compiled)) (cdr compiled)))))
+    (compiled-expr-wrapper name entry-point -c-)))
 
 (define-function compile/expression-to-operand (expr -c-)
   (cond
@@ -686,14 +685,15 @@
                     target/cell-size/bytes))
        label))
 
-;; A literal symbol: interning dedupes, so the same name in two places
-;; must share the one label.
-(define-function genesis/symbol-literal (str)
-  (let ((oop   (genesis/symbol str)))
-    (genesis/register-label (genesis/object-offset oop) ())))
+;; The reference is an assembler label placed at the object's payload by
+;; emit-genesis. genesis/register-label dedupes by offset, so strings,
+;; symbols and function objects at the same offset share a label;
+;; anonymous objects get a fresh one.
+(define-function genesis/reference (oop)
+  (GLOBAL-ADDR (genesis/register-label (genesis/object-offset oop) ())))
 
 (define-method compile-object <symbol> (-c-)
-  (GLOBAL-ADDR (genesis/symbol-literal (symbol->string self))))
+  (genesis/reference (genesis/symbol (symbol->string self))))
 
 (define-method compile-definition <symbol> (name -c-)
   (with-current-segment 'data

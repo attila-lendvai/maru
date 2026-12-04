@@ -24,13 +24,14 @@
                               0))
            (object	(eval-in-genesis `(genesis/function ,name-offset)))
            (offset	(genesis/cell->host object))
-           (alias	(emit/genesis-alias offset)))
+           (oop		(genesis/wrap-oop offset (eval-in-slave '<lower/function>)))
+           (operand	(genesis/reference oop)))
       (llvm/register-genesis-code-pointer offset entry-label)
       (when (and name (not (feature redefinable-functions-in-target)))
         (print (GLOBAL name) " = private alias [0 x i8], ptr "
                "getelementptr (i8, ptr " (GLOBAL 'heap-image-start)
                ", i64 " (- offset genesis/heap-start) ")\n"))
-      (cons (CONSTANT alias) offset))))
+      (cons operand offset))))
 
 (cond
   ((slave-value (is <immediate-type> <long>))
@@ -49,9 +50,7 @@
   (else (error "compile-object: unexpected slave representation for <long>")))
 
 (define-method compile-object <string> (-c-)
-  (let* ((oop		(genesis/string self))
-         (alias		(emit/genesis-alias (genesis/object-offset oop))))
-    (CONSTANT alias)))
+  (genesis/reference (genesis/string self)))
 
 ;;;
 ;;; Function calls

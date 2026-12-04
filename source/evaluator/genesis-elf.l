@@ -7,23 +7,21 @@
 ;;; FIXME? most of this shouldn't be done by hand, but automated based
 ;;; on the type meta-data.
 
-;;; The assembler is not loaded when genesis.l is compiled, so the
-;;; label plumbing lives here, in the ELF backend.
-(define-function genesis/string-literal (str)
-  (let ((oop (genesis/string str)))
-    (genesis/register-label (genesis/object-offset oop) ())))
-
+;;; The assembler is not loaded when genesis.l is compiled, so the label
+;;; plumbing lives in the ELF backend (elf-late.l).
 (define-function emit-object/<lower/function> (name entry-label -c-)
   (let* ((name-offset (if (and name (feature track-expr-names))
                           (genesis/object-offset
                            (genesis/string (symbol->string name)))
                         0))
          (offset (genesis/cell->host
-                  (eval-in-genesis `(genesis/function ,name-offset)))))
+                  (eval-in-genesis `(genesis/function ,name-offset))))
+         (oop (genesis/wrap-oop offset (eval-in-slave '<lower/function>))))
     (genesis/register-code-pointer offset entry-label)
-    ;; (LABEL . OFFSET): the label points to the <lower/function>
+    ;; (OPERAND . OFFSET): the operand references the <lower/function>
     ;; genesis object; the offset is the object's payload.
-    (cons (genesis/register-label offset name) offset)))
+    (genesis/register-label offset name)
+    (cons (genesis/reference oop) offset)))
 
 (cond
   ((slave-value (is <immediate-type> <long>))
@@ -38,7 +36,7 @@
   (else (error "emit-object: unexpected slave representation for <long>")))
 
 (define-method compile-object <string> (-c-)
-  (GLOBAL-ADDR (genesis/string-literal self)))
+  (genesis/reference (genesis/string self)))
 
 ;;;
 ;;; Function calls

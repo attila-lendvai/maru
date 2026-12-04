@@ -778,17 +778,17 @@
            ", i64 " (- offset genesis/heap-start) ")\n")
     (GLOBAL alias-name)))
 
-(define-function genesis/symbol-literal (str)
-  (let* ((oop	(genesis/symbol str))
-         (alias	(emit/genesis-alias (genesis/object-offset oop))))
-    alias))
+(define-function genesis/reference (oop)
+  (CONSTANT (emit/genesis-alias (genesis/object-offset oop))))
 
 (define-method compile-object <symbol> (-c-)
-  (CONSTANT (genesis/symbol-literal (symbol->string self))))
+  (genesis/reference (genesis/symbol (symbol->string self))))
 
 (define-method compile-definition <symbol> (name -c-)
   (print (GLOBAL name) " = global %oop "
-         (genesis/symbol-literal (symbol->string self)) "\n")
+         (emit/genesis-alias
+          (genesis/object-offset (genesis/symbol (symbol->string self))))
+         "\n")
   ())
 
 (define-method compile-object <string> (-c-)

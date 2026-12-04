@@ -38,6 +38,10 @@
 ;;;   image       (genesis/chain), (genesis/limit), (genesis/clip-tail!),
 ;;;               (genesis/cell-at offset index), (genesis/load-i8 offset),
 ;;;               (genesis/load-i32 offset)
+;;;   reference   (genesis/reference oop) [backend]
+
+;; Filled by the backend: the operand that denotes a genesis object.
+(define genesis/reference)
 
 ;;;
 ;;; configuration
