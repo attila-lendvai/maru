@@ -1,12 +1,13 @@
 ;;; -*- mode: lisp; coding: us-ascii -*-
 
-;;; This file redefines a few functions in the compiler so that they
-;;; emit full objects from the perspective of the GC.
+;;; The genesis literal overrides for the ELF backends: redefines a few
+;;; compiler functions so that literals are emitted as full GC objects
+;;; into the genesis image.
 
 ;;; FIXME? most of this shouldn't be done by hand, but automated based
 ;;; on the type meta-data.
 
-;;; The assembler is not loaded when genesis-early.l is compiled, so the
+;;; The assembler is not loaded when genesis.l is compiled, so the
 ;;; label plumbing lives here, in the ELF backend.
 (define-function genesis/string-literal (str)
   (let ((oop (genesis/string str)))

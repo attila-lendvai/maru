@@ -37,14 +37,14 @@
 ;; half creates the genesis env and the shims, then the target half runs
 ;; in that env. Both stage-0 and the later stages load it, so its type
 ;; registration is identical everywhere.
-(load "source/compiler/genesis-host.l")
+(load "source/evaluator/genesis-setup.l")
 
-;; genesis-early.l runs in the genesis env, so its LOAD goes through the
+;; genesis.l runs in the genesis env, so its LOAD goes through the
 ;; genesis env's shim, which does not record into the host's
-;; *load-history*. Record it here, or a changed genesis-early.l would not
+;; *load-history*. Record it here, or a changed genesis.l would not
 ;; trigger a rebuild.
 ;; TODO FIXME this doesn't print the file being loaded
-(let ((filename "source/evaluator/genesis-early.l"))
+(let ((filename "source/evaluator/genesis.l"))
   (eval-in-genesis `(load ,filename))
   (push *load-history* filename))
 

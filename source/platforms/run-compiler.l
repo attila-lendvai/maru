@@ -2,15 +2,15 @@
 
 ;; this whole file is just a load-order KLUDGE waiting to be cleaned up...
 
-;; This loads the emit-*-objects.l files that redefine a couple of
-;; functions to emit literals as valid GC objects.
+;; The genesis literal overrides redefine a few compiler functions so
+;; that literals are emitted as valid GC objects into the genesis image.
 (when (feature emit-with-object-headers)
   (eval-in-host
    '(case *compiler-backend*
      (("x86" "arm")
-      (load "source/compiler/emit-objects.l"))
+      (load "source/evaluator/genesis-elf.l"))
      (else
-      (load (concat-strings "source/compiler/emit-objects-"*compiler-backend*".l"))))))
+      (load (concat-strings "source/evaluator/genesis-"*compiler-backend*".l"))))))
 
 ;; write out a .dep file that contains a list of the
 ;; dependencies. used/read by build.l.

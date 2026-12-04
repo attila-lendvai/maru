@@ -1,5 +1,9 @@
 ;;; -*- mode: lisp; coding: us-ascii -*-
 
+;;; The genesis literal overrides for the LLVM backend: redefines a few
+;;; compiler functions so that literals are emitted as full GC objects
+;;; into the genesis image.
+
 ;;; Capturing values into closures is a poor man's staged computation
 ;;; to speed up emission.
 
