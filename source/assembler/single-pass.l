@@ -575,6 +575,28 @@
 (define-form .u64 (v . rest)
   `(let () (emit-u64 ,v) ,@(map (lambda (x) `(emit-u64 ,x)) rest)))
 
+;; bulk writer for a run of bytes. the hosts that predate the
+;; memory-block primitive (the previous stage, a stale eval0 cache)
+;; keep the per-byte loop.
+(if-at-expand (defined? 'memory-block/copy)
+    (define-function .u8-from (block offset count)
+      (let ((segment (current-segment)))
+        (memory-block/copy block offset (<segment>-buffer segment)
+                           (<segment>-paddress segment) count)
+        (incr (<segment>-paddress segment) count)
+        (incr (<segment>-laddress segment) count)))
+  (define-function .u8-from (block offset count)
+    (let* ((segment	(current-segment))
+           (buffer	(<segment>-buffer segment))
+           (position	(<segment>-paddress segment))
+           (i		0))
+      (while (< i count)
+        (set (i8-at buffer (+ position i))
+             (i8-at block (+ offset i)))
+        (incr i))
+      (incr (<segment>-paddress segment) count)
+      (incr (<segment>-laddress segment) count))))
+
 (define-function .i8/times (value times)
   (let* ((segment	(current-segment))
          (buffer	(<segment>-buffer segment))

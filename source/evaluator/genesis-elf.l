@@ -113,10 +113,8 @@
         ;; the chain itself is the source of truth for the ring
         (heap-pointer (genesis/cell-at header 0))
         ;; size, flags, type and the optional canary: raw words
-        (let ((j 1))
-          (while (< j (/ header-size cell-bytes))
-            (.cell (genesis/cell-at header j))
-            (incr j)))
+        (.u8-from genesis/block (+ header cell-bytes)
+                     (- header-size cell-bytes))
         (when object-label
           (label! object-label))
         (if (zero? (bitwise-and flags/opaque flags))
@@ -138,10 +136,7 @@
                         (heap-pointer word)
                       (.cell word))))
                 (incr j)))
-          (let ((j 0))
-            (while (< j size)
-              (.u8 (genesis/load-i8 (+ payload j)))
-              (incr j)))))
+          (.u8-from genesis/block payload size)))
       (set rest (cdr rest)))
     (assert (= code-pointers-emitted genesis/code-pointer-count)
             "emit-genesis: a code pointer was not emitted")
