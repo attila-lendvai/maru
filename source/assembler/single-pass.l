@@ -71,7 +71,7 @@
 
 (define-function current-segment ()
   (let ((segment (<assembler>-current-segment *assembler*)))
-    (assert (is <segment> segment))
+    (safety 2 (assert (is <segment> segment)))
     segment))
 
 (define-form with-current-segment (new-segment . body)
