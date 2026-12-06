@@ -562,11 +562,18 @@
     (<symbol>	(emit-i64 (%ensure-label value)))
     (else	(error "emit-i64: called with unexpected value: "value", type: "(type-of value)))))
 
-;; some aliases
-(define-function .u8  vals (map emit-u8  vals))
-(define-function .u16 vals (map emit-u16 vals))
-(define-function .u32 vals (map emit-u32 vals))
-(define-function .u64 vals (map emit-u64 vals))
+;; macros, not functions: a call would cons its argument list and MAP
+;; would build a result list for every emitted byte and cell. the price
+;; is that the arguments are emitted as they are evaluated, not after
+;; all of them are evaluated.
+(define-form .u8 (v . rest)
+  `(let () (emit-u8 ,v) ,@(map (lambda (x) `(emit-u8 ,x)) rest)))
+(define-form .u16 (v . rest)
+  `(let () (emit-u16 ,v) ,@(map (lambda (x) `(emit-u16 ,x)) rest)))
+(define-form .u32 (v . rest)
+  `(let () (emit-u32 ,v) ,@(map (lambda (x) `(emit-u32 ,x)) rest)))
+(define-form .u64 (v . rest)
+  `(let () (emit-u64 ,v) ,@(map (lambda (x) `(emit-u64 ,x)) rest)))
 
 (define-function .i8/times (value times)
   (let* ((segment	(current-segment))
