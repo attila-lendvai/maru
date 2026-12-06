@@ -675,6 +675,28 @@
   (safety 2 (assert (and (<= value 255) (<= 0 value)) "string-append: value is out of range: "(box <long> value)))
   (box <long> (string-append string value)))
 
+;; Ranged memory-block operations for code that crosses the
+;; interpreter boundary (the assembler's segment buffers and the
+;; genesis image). The body is compiled, so the platform's byte move
+;; and the block accessors cost a native call, not an interpreted one.
+(define-vm-function (memory-block/copy ()) ((src <memory-block>) (src-offset <long>)
+                                            (dst <memory-block>) (dst-offset <long>)
+                                            (count <long>))
+  (safety 2 (assert (<= 0 src-offset)))
+  (safety 2 (assert (<= 0 dst-offset)))
+  (safety 2 (assert (<= 0 count)))
+  (safety 2 (assert (<= (+ src-offset count) (memory-block/length src))
+                    "memory-block/copy: source range out of bounds: "
+                    (box <long> src-offset) "+" (box <long> count)))
+  (memory-block/ensure-size dst (+ dst-offset count))
+  ;; the lower realm's byte accessor takes the elements, not the block
+  (let ((to	(<memory-block>-elements dst))
+        (from	(<memory-block>-elements src)))
+    (for (i 0 count)
+      (set (i8-at to (+ dst-offset i))
+           (i8-at from (+ src-offset i)))))
+  dst)
+
 (define-vm-function number->string ((num <long>) (radix <long> 10))
   (long->string* num radix))
 
