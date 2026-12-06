@@ -120,7 +120,8 @@
         (or (array-at %types (let ((slave-id (array-at %type-id-map/host->slave host-id)))
                                ;; we could make this smarter and only do the remap when there's an entry...
                                ;; but do we want to? wouldn't that hide some nasty bugs?
-                               (assert slave-id "type-object-for-id: no host->slave mapping exists for host type-id: "host-id", type: "(array-at %types host-id))
+                               (safety 2
+                                 (assert slave-id "type-object-for-id: no host->slave mapping exists for host type-id: "host-id", type: "(array-at %types host-id)))
                                slave-id))
             (error "type-object-for-id has failed for type id "host-id", known types are: "%types))))
 ;;;
