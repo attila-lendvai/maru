@@ -52,6 +52,46 @@
     `(let ()
        ,@forms)))
 
+;; The standalone emission (elf-emission-type=standalone) has no link
+;; phase, so the platform's C glue (the maru_ wrappers of libc.c)
+;; would end up as unresolved UND symbols that ld.so aborts on at
+;; startup (GLOB_DAT relocs are processed eagerly). Redefine them here
+;; with direct libc references, so the glue <C-function>s stay
+;; unreferenced and never enter .dynsym.
+
+(define-form standalone-emission? ()
+  (eval-in-slave '(and (= "standalone" elf-emission-type)
+                   ;; TODO this, but it's only defined while bootstrapping: (feature platform/libc)
+                   (feature cffi))))
+
+(when-at-expand (standalone-emission?)
+  (define-C-function libc/fdopen		* fdopen (int *))
+  (define-function libc/get_stdin ()		(libc/fdopen 0 (C-string "r")))
+  (define-function libc/get_stdout ()		(libc/fdopen 1 (C-string "w")))
+  (define-function libc/get_stderr ()		(libc/fdopen 2 (C-string "w")))
+  (define-C-function libc/__errno_location	* __errno_location ())
+  (define-function libc/get_errno ()		(cell-at (libc/__errno_location) 0))
+  (define-C-function libc/chdir			int chdir (*))
+
+  (define-C-function libc/getcwd		* getcwd (* size_t))
+
+  (define-C-function libc/stat			int stat (* *))
+  (define libc/file_modification_time
+    (lambda (path)
+      ;; struct stat's st_mtim.tv_sec lives at offset 80 on x86-64 and
+      ;; aarch64; the wrapper's contract only needs a plausible mtime
+      (let ((buf (libc/malloc 144)))
+        (if (= 0 (libc/stat path buf))
+            (cell-at buf 10)
+          -1))))
+
+  (define-test compile/foreign-direct-libc/1
+      (let ((ret (libc/chdir (C-string "/"))))
+        (and (= 0 ret)
+             (= 0 (libc/strcmp (libc/getcwd (libc/malloc 128) 128)
+                               (C-string "/")))))
+    true))
+
 (define uninitialized-global)
 (define global42 42)
 
@@ -154,9 +194,11 @@
   true)
 
 (define-function main (argc argv)
+  ;; NOTE no (string ...) around a symbol here: this program is compiled
+  ;; without eval.l, so %string->C-string is not linked in.
   (platform/diag-print "Printing test command line args:\n")
   (for (i 0 argc)
-    (platform/diag-print "  "i" "(string (cell-at argv i))"\n"))
+    (platform/diag-print "  arg "i"\n"))
 
   (when uninitialized-global
     (failure "uninitialized-global is "uninitialized-global))
@@ -167,8 +209,8 @@
   ;; getter, therefore we can't set it as we did before
   ;; (set libc/stdout (posix/fdopen 0 "w")) ; to test the SET'ting of a <C-variable>
 
-  (platform/diag-print (string term/FG-GREEN)"About to start running the compiled tests\n"(string term/RESET))
+  (platform/diag-print "About to start running the compiled tests\n")
   (run-tests)
-  (platform/diag-print (string term/FG-GREEN)"\nFinished running the compiled tests\n"(string term/RESET))
+  (platform/diag-print "\nFinished running the compiled tests\n")
 
   *exit-code*)
