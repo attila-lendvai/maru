@@ -1,0 +1,82 @@
+# -*- mode: outline; coding: utf-8-unix -*-
+
+* The 32-bit host -> 64-bit target genesis bug
+
+  Status: fixed in source/evaluator/genesis-setup.l; the CI
+  `eval0-binary` block now passes.
+
+  The CI step `eval0-binary=build/x86-linux/i686-unknown-linux-gnu/eval1
+  bootstrap llvm linux` (and the rest of that block) used to segfault.
+  It was a pre-existing bug: it reproduced with source and eval1 from
+  cdda9de4, i.e. before the recent genesis work.
+
+** Symptom
+
+  During `eval-in-genesis (load "source/evaluator/genesis.l")`, at
+
+    (define-in-maru (string->symbol "*maru*") maru)
+
+  `environment-define` writes `value` into slot 1 of a `var` that is not
+  a `<variable>`. The write goes through `genesis/set-oop-at`, which does
+  not recognize the object, falls back to `genesis/host-set-oop-at`, and
+  writes cell 1 of a 1-cell object. The next chunk's `next` header is
+  overwritten, the chunk chain jumps backward, and `gc/allocate` faults.
+
+** Evidence
+
+  - Hardware watchpoint at the corrupted slot: writer is
+    `m_set-oop-at/evaluator-stub`, called from `environment-define`.
+  - Heap walk: victim is a 1-cell `<i32>` (host type 20, size 4),
+    allocated by `m_<i64>-hi`, immediately before a `<pair>` whose
+    `next` was overwritten with a backward heap address.
+  - GC is not involved: `gc/allocations-until-gc` = 10^8 still crashes.
+  - The genesis env's type metadata is correct:
+    `<variable>` host 37 -> slave 15, slots 4; `<env>` host 38 -> slave
+    16, slots 6; `<i32>` host 42 -> slave 20.
+  - Instrumenting `environment-define` to test `(is <variable> var)`
+    prints a marker: `var` is not recognized as `<variable>` there.
+  - Instrumenting `new-variable` after `(variable ...)` does not mark
+    anything: `variable` is fine; the bad value comes from the
+    `array-append` that returns the set result.
+  - `genesis/set-oop-at` computes target offsets with
+    `target/cell-size/bytes` = 8 and only accepts `<genesis-oop>`,
+    `<target-cell>` and `<long>`.
+  - `find` over the host heap shows the `<i32>` pointer only in the
+    physical `next` pointer, not in an env bindings array.
+
+** Root cause (found)
+
+  `genesis/set-oop-at` returned the result of its write helper instead
+  of the value that was assigned. On a 32-bit host writing a 64-bit
+  target cell, `genesis/write-long` / `genesis/write-cell` return the
+  low-half `<i32>` box they just wrote. So every setter in the genesis
+  env evaluated to that `<i32>` box, and `array-append` (which returns
+  the value it appended) returned it as well. `new-variable` returned
+  an `<i32>` where `environment-define` expected a `<variable>`, and the
+  next `(set-oop-at var 1 value)` fell through to the host setter and
+  wrote past the 1-cell box.
+
+  Fix: `genesis/set-oop-at` now returns `value`, matching the host
+  setter's strict set semantics. This affects only the 32->64 case in
+  practice because 32->32 and 64->64 write helpers happened to return a
+  value of the same shape.
+
+** Remaining known issue
+
+  Running the *i686 llvm* image as the compiler host for a 64-bit
+  target (not used by CI; CI uses the i686 x86 image) faults in
+  `%bitand` on `movaps %xmm1,(%esp)`: the i686 clang build assumes a
+  16-byte aligned stack and the Maru call path leaves it at 4 mod 16
+  for the `<i64>` path. `-mstackrealign` was tried and does not fix it
+  (the bad esp is created after the prologue), so the i686 call/apply
+  path must be made to keep the ABI alignment. This path is not used by
+  CI (CI uses the i686 x86 image as the 32-bit host).
+
+** Next steps
+
+  - Done: `genesis/target-cell?` on the genesis `maru` returns true, so
+    the genesis constructors are used; the corruption was only the
+    setter's return value.
+  - Done: `genesis/set-oop-at` returns `value`; array-append/new-variable
+    now return the appended variable.
+  - The `eval0-binary` 32->64 CI block passes.
