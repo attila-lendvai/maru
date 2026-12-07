@@ -117,6 +117,11 @@ GEN_EVAL	= $(BUILD_llvm)/eval1
 # used when executing tests
 TEST_EVAL	= $(GEN_EVAL)
 
+# The generated assembler libraries reference lower-realm helpers that the
+# C host snapshot does not know, so the tests using them must run on the
+# compiled evaluator.
+ASSEMBLER_TEST_EVAL	= $(BUILD_llvm)/eval1
+
 ##
 ## internal variables
 ##
@@ -702,21 +707,21 @@ test-evaluator: $(TEST_EVAL) boot.l tests/evaluator-tests.l
 	$(TEST_EVAL) boot.l tests/evaluator-tests.l
 
 # make PLATFORM=linux test-elf.IA-32
-test-elf.IA-32: $(TEST_EVAL) tests/test-elf.IA-32.l source/assembler/x86-instructions.l
-	$(TEST_EVAL) boot.l tests/test-elf.IA-32.l
+test-elf.IA-32: $(ASSEMBLER_TEST_EVAL) tests/test-elf.IA-32.l source/assembler/x86-instructions.l
+	$(ASSEMBLER_TEST_EVAL) boot.l tests/test-elf.IA-32.l
 	@chmod +x build/test-elf.IA-32
 	-readelf -el build/test-elf.IA-32
 	./build/test-elf.IA-32
 
 # make PLATFORM=linux test-elf.x86-64
-test-elf.x86-64: $(TEST_EVAL) \
+test-elf.x86-64: $(ASSEMBLER_TEST_EVAL) \
 		tests/test-elf.x86-64.traditional.l \
 		tests/test-elf.x86-64.single-pass.l \
 		tests/test-elf.x86-64.segments.l \
 		source/assembler/x86-instructions.l \
 		source/platforms/linux/linux.cgrov.$(TARGET).l \
 		source/platforms/linux/elf.cgrov.$(TARGET).l
-	$(TEST_EVAL) boot.l --define +target-triple+ "$(TARGET)" tests/test-elf.x86-64.traditional.l
+	$(ASSEMBLER_TEST_EVAL) boot.l --define +target-triple+ "$(TARGET)" tests/test-elf.x86-64.traditional.l
 #	cmp build/test-elf.x86-64 build/test-elf.x86-64-single-pass
 
 	-readelf -el build/test-elf.x86-64.traditional
@@ -724,13 +729,13 @@ test-elf.x86-64: $(TEST_EVAL) \
 	./build/test-elf.x86-64.traditional
 	@$(call print_file_size,./build/test-elf.x86-64.traditional)
 
-	$(TEST_EVAL) boot.l --define +target-triple+ "$(TARGET)" tests/test-elf.x86-64.single-pass.l
+	$(ASSEMBLER_TEST_EVAL) boot.l --define +target-triple+ "$(TARGET)" tests/test-elf.x86-64.single-pass.l
 	-readelf -el build/test-elf.x86-64.single-pass
 	@chmod +x build/test-elf.x86-64.single-pass
 	./build/test-elf.x86-64.single-pass
 	@$(call print_file_size,./build/test-elf.x86-64.single-pass)
 
-	$(TEST_EVAL) boot.l --define +ld.so-path+ "$$(ldd /usr/bin/env | awk '/ld-linux/ {print ($$3 ? $$3 : $$1)}')" --define +target-triple+ "$(TARGET)" tests/test-elf.x86-64.segments.l
+	$(ASSEMBLER_TEST_EVAL) boot.l --define +ld.so-path+ "$$(ldd /usr/bin/env | awk '/ld-linux/ {print ($$3 ? $$3 : $$1)}')" --define +target-triple+ "$(TARGET)" tests/test-elf.x86-64.segments.l
 	-readelf -el build/test-elf.x86-64.segments
 	@chmod +x build/test-elf.x86-64.segments
 	./build/test-elf.x86-64.segments
@@ -740,11 +745,11 @@ test-elf.x86-64: $(TEST_EVAL) \
 test-elf: test-elf.x86-64
 
 # make PLATFORM=linux test-jit
-test-jit: $(TEST_EVAL) tests/jit.l source/assembler/x86-instructions.l
+test-jit: $(ASSEMBLER_TEST_EVAL) tests/jit.l source/assembler/x86-instructions.l
 	@rm -rf $(BUILD)/jit/*
 	@mkdir -p $(BUILD)/jit
 	rm -f $(BUILD)/jit/*
-	$(TEST_EVAL) boot.l --define +target-triple+ "$(TARGET)" tests/jit.l
+	$(ASSEMBLER_TEST_EVAL) boot.l --define +target-triple+ "$(TARGET)" tests/jit.l
 
 test-parser: $(TEST_EVAL) tests/parsing/gnu-bc.g.l tests/parsing/* source/parsing/*
 	$(TEST_EVAL) boot.l tests/parsing/gnu-bc-test.l
