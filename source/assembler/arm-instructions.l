@@ -614,14 +614,13 @@
 (define-function %emit-add-lo12 (rd rs address)
   (%emit-add-sub-imm 0 0 LSL0 (bitwise-and address 0xfff) rs rd))
 
-(define-function %emit-adrp-pair (rd designator)
+(define-function %emit-adrp-label (rd designator)
   (typecase designator
     (<long>
      (let ((pc (current-laddress))
            (address designator))
        (%emit-adrp rd (- (bitwise-and address -4096)
-                         (bitwise-and pc -4096)))
-       (%emit-add-lo12 rd rd address)))
+                         (bitwise-and pc -4096)))))
     (<label>
      (let ((pc (current-laddress)))
        (emit-label designator
@@ -629,13 +628,48 @@
                      (let ((address (+ pc v)))
                        (%emit-adrp rd (- (bitwise-and address -4096)
                                          (bitwise-and pc -4096)))))
-                   4 (- 0 pc))
-       (let ((pc (+ pc 4)))
-         (emit-label designator
-                     (lambda (v) (%emit-add-lo12 rd rd (+ pc v)))
-                     4 (- 0 pc)))))
-    (<symbol> (%emit-adrp-pair rd (%ensure-label designator)))
-    (else     (error "ADRP-add: unexpected: " designator))))
+                   4 (- 0 pc))))
+    (<symbol> (%emit-adrp-label rd (%ensure-label designator)))
+    (else     (error "ADRP: unexpected: " designator))))
+
+(define-function %emit-add-lo12-label (rd rs designator)
+  (typecase designator
+    (<long>   (%emit-add-lo12 rd rs designator))
+    (<label>  (let ((pc (current-laddress)))
+                (emit-label designator
+                            (lambda (v) (%emit-add-lo12 rd rs (+ pc v)))
+                            4 (- 0 pc))))
+    (<symbol> (%emit-add-lo12-label rd rs (%ensure-label designator)))
+    (else     (error "ADD :lo12: unexpected: " designator))))
+
+;; The low 12 bits of a global cell fit the scaled immediate of a
+;; 64-bit LDR/STR, so a page address plus one access costs the same as
+;; ADR plus one access.
+(define-function %emit-ldst-lo12 (store? rt rn designator)
+  (let ((emit
+          (lambda (address placeholder?)
+            (if placeholder?
+                ;; a forward label: emit a valid instruction, it is
+                ;; overwritten when the label is defined
+                (if store? (STR rt rn 0) (LDR rt rn 0))
+              (begin
+                (safety 1
+                  (assert (zero? (bitwise-and address 7))
+                          "LDST :lo12: label is not cell aligned: " address))
+                (let ((imm12 (arithmetic-shift (bitwise-and address 0xfff) -3)))
+                  (if store? (STR rt rn imm12) (LDR rt rn imm12))))))))
+    (typecase designator
+      (<long>   (emit designator ()))
+      (<label>  (let ((pc (current-laddress)))
+                  (emit-label designator
+                              (lambda (v) (emit (+ pc v) (zero? v)))
+                              4 (- 0 pc))))
+      (<symbol> (%emit-ldst-lo12 store? rt rn (%ensure-label designator)))
+      (else     (error "LDST :lo12: unexpected: " designator)))))
+
+(define-function %emit-adrp-pair (rd designator)
+  (%emit-adrp-label rd designator)
+  (%emit-add-lo12-label rd rd designator))
 
 ;;;
 ;;; Branch instructions (PC-relative)

@@ -38,13 +38,32 @@
 (define-constant +callee-saved-registers+	`(quote ,(list op/X19 op/X20 op/X21 op/X22 op/X23 op/X24 op/X25 op/X26 op/X27 op/X28)))
 
 ;; The standalone image has no link step to place the sections within
-;; ADR's +/-1MB, so reach a global label through ADRP plus its low 12
-;; bits in an ADD. The relocatable shapes keep ADR and let the linker
-;; resolve it.
+;; ADR's +/-1MB, so reach a global label through ADRP. A bare address
+;; adds the low 12 bits in an ADD; an access puts them in the LDR/STR
+;; immediate, so it stays two instructions. The relocatable shapes keep
+;; ADR and let the linker resolve it.
 (define-function emit-global-address (rd address)
   (if-at-expand (feature relocatable-elf)
       (ADR rd address)
     (%emit-adrp-pair rd address)))
+
+(define-function emit-global-load (rd address)
+  (if-at-expand (feature relocatable-elf)
+      (begin
+        (ADR rd address)
+        (LDR rd rd 0))
+    (begin
+      (%emit-adrp-label rd address)
+      (%emit-ldst-lo12 false rd rd address))))
+
+(define-function emit-global-store (rs address)
+  (if-at-expand (feature relocatable-elf)
+      (begin
+        (ADR X16 address)
+        (STR rs X16 0))
+    (begin
+      (%emit-adrp-label X16 address)
+      (%emit-ldst-lo12 true rs X16 address))))
 
 ;; TODO ? use +accumulator+ in the instructions and everywhere
 ;; else in general where relevant.
@@ -228,8 +247,7 @@
                                   (MOVi X0 (<LITERAL>-value $1))))
   ((STACK-CELL)			(LDUR X0 FP (<STACK-CELL>-offset $1)))
   ((R64)			(MOVr X0 (<REGISTER>-name $1)))
-  ((GLOBAL-CELL)		(emit-global-address X0 (<GLOBAL-CELL>-address $1))
-                                (LDR X0 X0 0))
+  ((GLOBAL-CELL)		(emit-global-load X0 (<GLOBAL-CELL>-address $1)))
   ((GLOBAL-ADDR)		(emit-global-address X0 (<GLOBAL-ADDR>-address $1)))
   )
 
@@ -238,8 +256,7 @@
 
 ;; args: dest, value
 (define-instruction STORE	(true 0 false)
-  ((GLOBAL-CELL R64)		(emit-global-address X16 (<GLOBAL-CELL>-address $1))
-                                (STR (<REGISTER>-name $2) X16 0))
+  ((GLOBAL-CELL R64)		(emit-global-store (<REGISTER>-name $2) (<GLOBAL-CELL>-address $1)))
   ((R64 R64)			(STR (<REGISTER>-name $2) (<REGISTER>-name $1) 0))
   ((STACK-CELL R64)		(STUR (<REGISTER>-name $2) FP (<STACK-CELL>-offset $1)))
   ((STACK-PARAM R64)		(STUR (<REGISTER>-name $2) FP (<STACK-CELL>-offset $1))))
