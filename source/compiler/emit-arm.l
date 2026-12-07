@@ -37,6 +37,15 @@
 (define-constant +param-registers+		`(quote ,(list op/X0 op/X1 op/X2 op/X3 op/X4 op/X5 op/X6 op/X7)))
 (define-constant +callee-saved-registers+	`(quote ,(list op/X19 op/X20 op/X21 op/X22 op/X23 op/X24 op/X25 op/X26 op/X27 op/X28)))
 
+;; The standalone image has no link step to place the sections within
+;; ADR's +/-1MB, so reach a global label through ADRP plus its low 12
+;; bits in an ADD. The relocatable shapes keep ADR and let the linker
+;; resolve it.
+(define-function emit-global-address (rd address)
+  (if-at-expand (feature relocatable-elf)
+      (ADR rd address)
+    (%emit-adrp-pair rd address)))
+
 ;; TODO ? use +accumulator+ in the instructions and everywhere
 ;; else in general where relevant.
 
@@ -193,7 +202,7 @@
                                     (ASRV reg reg X16)))))
 
 (define-instruction ADDR	(false 0 true)
-  ((GLOBAL-CELL)		(ADR X0 (<GLOBAL-CELL>-address $1)))
+  ((GLOBAL-CELL)		(emit-global-address X0 (<GLOBAL-CELL>-address $1)))
   ((STACK-CELL)			(SUBi X0 FP (- 0 (<STACK-CELL>-offset $1)))))
 
 (define-instruction MOVE	()
@@ -219,9 +228,9 @@
                                   (MOVi X0 (<LITERAL>-value $1))))
   ((STACK-CELL)			(LDUR X0 FP (<STACK-CELL>-offset $1)))
   ((R64)			(MOVr X0 (<REGISTER>-name $1)))
-  ((GLOBAL-CELL)		(ADR X0 (<GLOBAL-CELL>-address $1))
+  ((GLOBAL-CELL)		(emit-global-address X0 (<GLOBAL-CELL>-address $1))
                                 (LDR X0 X0 0))
-  ((GLOBAL-ADDR)		(ADR X0 (<GLOBAL-ADDR>-address $1)))
+  ((GLOBAL-ADDR)		(emit-global-address X0 (<GLOBAL-ADDR>-address $1)))
   )
 
 (define-instruction/emit-forms LOAD 1
@@ -229,7 +238,7 @@
 
 ;; args: dest, value
 (define-instruction STORE	(true 0 false)
-  ((GLOBAL-CELL R64)		(ADR X16 (<GLOBAL-CELL>-address $1))
+  ((GLOBAL-CELL R64)		(emit-global-address X16 (<GLOBAL-CELL>-address $1))
                                 (STR (<REGISTER>-name $2) X16 0))
   ((R64 R64)			(STR (<REGISTER>-name $2) (<REGISTER>-name $1) 0))
   ((STACK-CELL R64)		(STUR (<REGISTER>-name $2) FP (<STACK-CELL>-offset $1)))
@@ -745,7 +754,7 @@
           (LDR X0 SP 0)                       ; ldr x0,[sp]     ; argc
           (ADDi X1 SP 8)                      ; add x1,sp,#8    ; argv
           (emit CALL (closure-code-label 'main))
-          (ADR X16 (emit-external-got-cell (register-external-symbol "exit") -c-))
+          (emit-global-address X16 (emit-external-got-cell (register-external-symbol "exit") -c-))
           (LDR X16 X16 0)
           (BLR X16))
         (emit-symtab-entry/function "_start"

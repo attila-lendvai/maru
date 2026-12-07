@@ -584,6 +584,60 @@
     (else     (error "ADR: unexpected: " designator))))
 
 ;;;
+;;; PC-relative page address: ADRP Xd, label
+;;;   1 | immlo | 1 0 0 0 0 | immhi | Rd
+;;;   offset is a 21-bit signed page offset (offset / 4096)
+;;;
+;;; The standalone image has no link step to place sections within the
+;;; ADR range, so a global label is reached with ADRP plus the low 12
+;;; bits in an ADD. Relocatable shapes keep ADR and let the linker
+;;; resolve it.
+
+(define-function %emit-adrp (rd offset)
+  (safety 1
+    (assert-X-reg rd)
+    (assert (zero? (bitwise-and offset 4095))
+            "ADRP offset is not page aligned: " offset))
+  (let ((pages (arithmetic-shift offset -12)))
+    (safety 1
+      (assert (<= (- (arithmetic-shift 1 20))
+                  pages
+                  (- (arithmetic-shift 1 20) 1))
+              "ADRP offset out of range: " offset))
+    (emit-u32 (bitwise-or 0x90000000
+                          (arithmetic-shift (bitwise-and pages 3) 29)
+                          (arithmetic-shift (bitwise-and (arithmetic-shift pages -2)
+                                                         0x7FFFF)
+                                            5)
+                          (rindex rd)))))
+
+(define-function %emit-add-lo12 (rd rs address)
+  (%emit-add-sub-imm 0 0 LSL0 (bitwise-and address 0xfff) rs rd))
+
+(define-function %emit-adrp-pair (rd designator)
+  (typecase designator
+    (<long>
+     (let ((pc (current-laddress))
+           (address designator))
+       (%emit-adrp rd (- (bitwise-and address -4096)
+                         (bitwise-and pc -4096)))
+       (%emit-add-lo12 rd rd address)))
+    (<label>
+     (let ((pc (current-laddress)))
+       (emit-label designator
+                   (lambda (v)
+                     (let ((address (+ pc v)))
+                       (%emit-adrp rd (- (bitwise-and address -4096)
+                                         (bitwise-and pc -4096)))))
+                   4 (- 0 pc))
+       (let ((pc (+ pc 4)))
+         (emit-label designator
+                     (lambda (v) (%emit-add-lo12 rd rd (+ pc v)))
+                     4 (- 0 pc)))))
+    (<symbol> (%emit-adrp-pair rd (%ensure-label designator)))
+    (else     (error "ADRP-add: unexpected: " designator))))
+
+;;;
 ;;; Branch instructions (PC-relative)
 ;;;   B label:  offset/4 in imm26
 ;;;   BL label: offset/4 in imm26
