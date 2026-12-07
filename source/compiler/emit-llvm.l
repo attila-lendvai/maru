@@ -1411,32 +1411,6 @@
   (push llvm/genesis-code-pointers (cons offset label))
   label)
 
-;; The host's <long> is a tagged immediate and cannot hold all 64 bits
-;; of a target cell; emit the unsigned decimal by long division on the
-;; two 32-bit halves.
-(define-function llvm/print-u64 (lo hi)
-  (let ((digits ())
-        (store-lo (bitwise-and lo 0xffffffff))
-        (store-hi (bitwise-and hi 0xffffffff)))
-    (if (and (zero? store-lo) (zero? store-hi))
-        (push digits 0)
-      (while (or (not (zero? store-lo)) (not (zero? store-hi)))
-        (let* ((remainder	0)
-               (quotient-hi	0)
-               (quotient-lo	0)
-               (current	0))
-          (set current (+ (* remainder 4294967296) store-hi))
-          (set quotient-hi (/ current 10))
-          (set remainder (- current (* quotient-hi 10)))
-          (set current (+ (* remainder 4294967296) store-lo))
-          (set quotient-lo (/ current 10))
-          (set remainder (- current (* quotient-lo 10)))
-          (push digits remainder)
-          (set store-hi quotient-hi)
-          (set store-lo quotient-lo))))
-    (list-do digit digits
-      (print digit))))
-
 ;; Defined in genesis-llvm.l, loaded after the backend.
 (define emit-genesis)
 

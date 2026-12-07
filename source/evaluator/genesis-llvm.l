@@ -82,13 +82,42 @@
       (set llvm/genesis-first? ())
     (print ",\n")))
 
+;; Print the unsigned decimal value of the little-endian bytes at OFFSET.
+;; Schoolbook division by ten keeps every intermediate below 2560, so a
+;; 32-bit host can print a cell it cannot carry in a <long> (the tag
+;; leaves a signed 31-bit payload).
+(define-function llvm/print-u-bytes (offset count)
+  (let ((bytes	(array count))
+        (digits	())
+        (nonzero? ()))
+    (for (i 0 count)
+      (set (array-at bytes i) (genesis/load-i8 (+ offset (- count 1 i)))))
+    (for (i 0 count)
+      (unless (zero? (array-at bytes i))
+        (set nonzero? true)))
+    (if nonzero?
+        (let ()
+          (while nonzero?
+            (let ((carry 0))
+              (for (i 0 count)
+                (let* ((current	(+ (* carry 256) (array-at bytes i)))
+                       (quotient	(/ current 10)))
+                  (set (array-at bytes i) quotient)
+                  (set carry (- current (* quotient 10)))))
+              (push digits carry))
+            (set nonzero? ())
+            (for (i 0 count)
+              (unless (zero? (array-at bytes i))
+                (set nonzero? true))))
+          (list-do digit digits
+            (print digit)))
+      (print 0))))
+
 (define-function llvm/genesis/raw-cell (offset)
   (llvm/genesis/cell-prefix)
   (print llvm/genesis-word-type " ")
-  (if (= 64 (target-value target/cell-size/bits))
-      (llvm/print-u64 (genesis/load-i32 offset)
-                      (genesis/load-i32 (+ offset 4)))
-    (print (bitwise-and (genesis/cell-at offset 0) 0xffffffff))))
+  (llvm/print-u-bytes offset
+                      (if (= 64 (target-value target/cell-size/bits)) 8 4)))
 
 (define-function llvm/genesis/pointer-cell (value offset)
   (if (and (<= llvm/genesis-start value)
