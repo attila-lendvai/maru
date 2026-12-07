@@ -588,10 +588,10 @@
 ;;;   1 | immlo | 1 0 0 0 0 | immhi | Rd
 ;;;   offset is a 21-bit signed page offset (offset / 4096)
 ;;;
-;;; The standalone image has no link step to place sections within the
-;;; ADR range, so a global label is reached with ADRP plus the low 12
-;;; bits in an ADD. Relocatable shapes keep ADR and let the linker
-;;; resolve it.
+;;; NOTE unused: the standalone layout keeps global labels within ADR's
+;;; range (see the layout budget in ELF-LATE). These helpers are kept so
+;;; a future layout or size change can switch back without rederiving
+;;; the encoding and the low-12 fixup protocol.
 
 (define-function %emit-adrp (rd offset)
   (safety 1

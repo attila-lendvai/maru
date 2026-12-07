@@ -37,33 +37,19 @@
 (define-constant +param-registers+		`(quote ,(list op/X0 op/X1 op/X2 op/X3 op/X4 op/X5 op/X6 op/X7)))
 (define-constant +callee-saved-registers+	`(quote ,(list op/X19 op/X20 op/X21 op/X22 op/X23 op/X24 op/X25 op/X26 op/X27 op/X28)))
 
-;; The standalone image has no link step to place the sections within
-;; ADR's +/-1MB, so reach a global label through ADRP. A bare address
-;; adds the low 12 bits in an ADD; an access puts them in the LDR/STR
-;; immediate, so it stays two instructions. The relocatable shapes keep
-;; ADR and let the linker resolve it.
+;; The standalone layout keeps every global label within ADR's +/-1MB
+;; from the code base (see the layout budget in ELF-LATE), so a global
+;; address is always a single ADR.
 (define-function emit-global-address (rd address)
-  (if-at-expand (feature relocatable-elf)
-      (ADR rd address)
-    (%emit-adrp-pair rd address)))
+  (ADR rd address))
 
 (define-function emit-global-load (rd address)
-  (if-at-expand (feature relocatable-elf)
-      (begin
-        (ADR rd address)
-        (LDR rd rd 0))
-    (begin
-      (%emit-adrp-label rd address)
-      (%emit-ldst-lo12 false rd rd address))))
+  (ADR rd address)
+  (LDR rd rd 0))
 
 (define-function emit-global-store (rs address)
-  (if-at-expand (feature relocatable-elf)
-      (begin
-        (ADR X16 address)
-        (STR rs X16 0))
-    (begin
-      (%emit-adrp-label X16 address)
-      (%emit-ldst-lo12 true rs X16 address))))
+  (ADR X16 address)
+  (STR rs X16 0))
 
 ;; TODO ? use +accumulator+ in the instructions and everywhere
 ;; else in general where relevant.
