@@ -486,28 +486,35 @@
 (define-constant +code-segment-space+		0x00040000)
 
 (define-constant +ro-data-segment-address+	(+ +code-segment-address+	+code-segment-space+))
-;; The standalone image keeps its dynamic linking tables in this
+;; The ET_DYN standalone shape keeps its dynamic linking tables in this
 ;; segment, and .rela.dyn grows with every absolute cell in the image
 ;; (the evaluator needs ~0x23000 today). The reserve is address space
 ;; only: the LOAD maps its actual size, the gap to the next segment
 ;; stays unmapped, and the file size is unchanged.
 ;;
-;; It cannot grow much further as long as the arm backend materializes
-;; label addresses with ADR: that reaches +/-1MB, and the data, bss and
-;; genesis labels must stay within it from the code.
-(define-constant +ro-data-segment-space+	0x00040000)
+;; The arm backend reaches global labels with ADR (+/-1MB), and the
+;; layout is shared by every backend, so the sums below must keep the
+;; emitted genesis within that range from the code base. emit-base-phdrs
+;; asserts the budget (see +adr-max-distance+).
+(define-constant +ro-data-segment-space+	0x00030000)
 
 (define-constant +data-segment-address+		(+ +ro-data-segment-address+	+ro-data-segment-space+))
-(define-constant +data-segment-space+		0x00020000)
+(define-constant +data-segment-space+		0x00004000)
 
 (define-constant +bss-segment-address+		(+ +data-segment-address+	+data-segment-space+))
-(define-constant +bss-segment-space+		0x00020000) ; reserved for bss; the heap follows
+(define-constant +bss-segment-space+		0x00004000) ; reserved for bss; the heap follows
 
 ;; The heap segment: the next stage's pre-initialized heap. It is the
 ;; last loaded segment, so the program break starts right after it and
 ;; brk can grow the heap at runtime (see platform/acquire-memory).
 (define-constant +genesis-segment-address+	(+ +bss-segment-address+	+bss-segment-space+))
 (define-constant +genesis-segment-space+	0x01000000)
+
+;; ADR reaches a 21-bit signed byte offset, i.e. +/-1MB. The layout is
+;; shared by every backend, so keep the emitted genesis inside that
+;; range from the code base, with a safety margin for future growth.
+(define-constant +adr-max-distance+		0x000fffff)
+(define-constant +adr-margin+			0x00010000)
 
 ;; The ELF header, shared by the three elf writers. E-PHOFF and E-SHOFF
 ;; accept a number or a section desig; the desig form resolves as a
@@ -593,7 +600,17 @@
                          (+ elf/PF_R elf/PF_W)
                          elf/page-size
                          (segment-base 'genesis)
-                         +genesis-segment-space+)))
+                         +genesis-segment-space+)
+
+    ;; The arm backend reaches a global label with ADR. The standalone
+    ;; layout is shared, so keep the whole emitted genesis within that
+    ;; range from the code base. The code starts at the segment base.
+    (let ((distance	(+ (- (segment-base 'genesis)
+                                +code-segment-address+)
+                             (segment-length 'genesis))))
+      (assert (<= distance (- +adr-max-distance+ +adr-margin+))
+              "emit-base-phdrs: the genesis is beyond the ARM ADR range: "
+              distance))))
 
 (when-feature cffi
   (require "source/compiler/cffi-late.l"))
