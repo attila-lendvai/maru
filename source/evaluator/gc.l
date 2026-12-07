@@ -46,7 +46,8 @@
      (or (immediate? __obj__)
          ;; NOTE this is to catch low pointers. theoretically this may get false positives if we are running close to the 0 address.
          ;; NOTE we can't use gc/memory-base here, because this may encounter stuff from the read-only memory segment
-         (and (< 10000 __obj__)
+         ;; NOTE unsigned: on a 32-bit libc target malloc hands out blocks above 2^31
+         (and (gc/unsigned-< 10000 __obj__)
               ,(if (feature object-canary)
                    '(gc/valid-header-canary? (gc/header-of __obj__))
                  'true)))))
