@@ -292,6 +292,10 @@ else
   endif
 endif
 
+# The generated compiler output embeds the profiler flag, but the target
+# names do not encode it, so switching the flag must invalidate the output.
+PROFILER_STAMP	= $(BUILD)/profiler-flag
+
 .SUFFIXES:					# disable all built-in rules
 
 #.PRECIOUS: $(BUILD_x86)/eval1.s $(BITCODE_DIR)/eval1.ll
@@ -405,7 +409,15 @@ $(EVAL0_DIR)/$(EVAL0_BINARY): $(EVAL0_DIR)
 # TODO actually do this: wrap emit files below with
 # --eval "(set-working-directory \"$(SLAVE_DIR)\")"
 # --eval "(set-working-directory \"$(HOST_DIR)\")"
-$(BUILD_x86)/eval0.s: $(EVAL_OBJ_x86) source/bootstrapping/*.l $(EVALUATOR_FILES) $(EMIT_FILES_x86) boot.l
+
+$(PROFILER_STAMP): FORCE
+	@mkdir -p $(@D)
+	@test "`cat $@ 2>/dev/null`" = "$(PROFILER_MARU)" || echo "$(PROFILER_MARU)" >$@
+
+.PHONY: FORCE
+FORCE:
+
+$(BUILD_x86)/eval0.s: $(EVAL_OBJ_x86) $(PROFILER_STAMP) source/bootstrapping/*.l $(EVALUATOR_FILES) $(EMIT_FILES_x86) boot.l
 	@mkdir -p $(BUILD_x86)
 	$(call ensure-built,$(HOST_DIR)/eval)
 	$(call ensure-built,$(CGROV_FILES))
@@ -434,7 +446,7 @@ $(BUILD_x86)/eval0.s: $(EVAL_OBJ_x86) source/bootstrapping/*.l $(EVALUATOR_FILES
 
 $(BITCODE_DIR)/eval0: $(EVAL_OBJ_llvm)
 
-$(BITCODE_DIR)/eval0.ll: source/bootstrapping/*.l $(EVALUATOR_FILES) $(EMIT_FILES_llvm) boot.l
+$(BITCODE_DIR)/eval0.ll: $(PROFILER_STAMP) source/bootstrapping/*.l $(EVALUATOR_FILES) $(EMIT_FILES_llvm) boot.l
 	@mkdir -p $(BUILD_llvm) $(BITCODE_DIR)
 	$(call ensure-built,$(HOST_DIR)/eval)
 	$(call ensure-built,$(CGROV_FILES))
@@ -462,7 +474,7 @@ $(BITCODE_DIR)/eval0.ll: source/bootstrapping/*.l $(EVALUATOR_FILES) $(EMIT_FILE
 			>$@ || { $(BACKDATE_FILE) $@; exit 42; }
 
 # eval1 is the first version of us that gets built by our own compiler, from the latest sources.
-$(BUILD_x86)/eval1.s: $(EVAL_OBJ_x86) boot.l $(EMIT_FILES_x86) source/bootstrapping/*.l $(EVALUATOR_FILES)
+$(BUILD_x86)/eval1.s: $(EVAL_OBJ_x86) $(PROFILER_STAMP) boot.l $(EMIT_FILES_x86) source/bootstrapping/*.l $(EVALUATOR_FILES)
 	@mkdir -p $(BUILD_x86)
 	$(call ensure-built,$(EVAL0))
 	$(call ensure-built,$(CGROV_FILES))
@@ -480,7 +492,7 @@ $(BUILD_x86)/eval2.s: $(EVAL_OBJ_x86) $(BUILD_x86)/eval1 boot.l $(EMIT_FILES_x86
 
 $(BITCODE_DIR)/eval1: $(EVAL_OBJ_llvm)
 
-$(BITCODE_DIR)/eval1.ll: boot.l $(EMIT_FILES_llvm) source/bootstrapping/*.l $(EVALUATOR_FILES)
+$(BITCODE_DIR)/eval1.ll: $(PROFILER_STAMP) boot.l $(EMIT_FILES_llvm) source/bootstrapping/*.l $(EVALUATOR_FILES)
 	@mkdir -p $(BUILD_llvm) $(BITCODE_DIR)
 	$(call ensure-built,$(EVAL0))
 	$(call ensure-built,$(CGROV_FILES))
@@ -677,11 +689,11 @@ test-compiler-llvm: $(BUILD_llvm)/compiler-test
 	$(BUILD_llvm)/compiler-test
 
 # TODO backend duplication
-$(BUILD_x86)/compiler-test.$(ASM_FILE_EXT_x86): $(EVAL0) tests/compiler-test.l $(EVAL_OBJ_x86) $(EMIT_FILES_x86)
+$(BUILD_x86)/compiler-test.$(ASM_FILE_EXT_x86): $(PROFILER_STAMP) $(EVAL0) tests/compiler-test.l $(EVAL_OBJ_x86) $(EMIT_FILES_x86)
 	@mkdir -p $(BUILD_x86)
 	$(call compile-x86,$(EVAL0_DIR),$(EVAL0),tests/compiler-test.l,$(BUILD_x86)/compiler-test.$(ASM_FILE_EXT_x86))
 
-$(BITCODE_DIR)/compiler-test.$(ASM_FILE_EXT_llvm): $(EVAL0) tests/compiler-test.l $(EVAL_OBJ_llvm) $(EMIT_FILES_llvm)
+$(BITCODE_DIR)/compiler-test.$(ASM_FILE_EXT_llvm): $(PROFILER_STAMP) $(EVAL0) tests/compiler-test.l $(EVAL_OBJ_llvm) $(EMIT_FILES_llvm)
 	@mkdir -p $(BITCODE_DIR)
 	@mkdir -p $(BUILD_llvm)
 	$(call compile-llvm,$(EVAL0_DIR),$(EVAL0),tests/compiler-test.l,$(BITCODE_DIR)/compiler-test.$(ASM_FILE_EXT_llvm))
