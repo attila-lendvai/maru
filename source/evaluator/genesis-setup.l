@@ -360,7 +360,11 @@
           ((if-at-expand evolving? <undefined> <nil>)
            (genesis/write-long offset 0))
           (else
-           (error "genesis/set-oop-at: not a target word: "value", of type: "(type-of value)))))
+           (error "genesis/set-oop-at: not a target word: "value", of type: "(type-of value))))
+        ;; the write helpers return the low half they wrote (an <i32> on a
+        ;; 32-bit host); a set must evaluate to the value, like the host
+        ;; setter under strict-semantics-for-compiled-set
+        value)
     (genesis/host-set-oop-at base index value)))
 
 (define-function genesis/address-of-location (name)
