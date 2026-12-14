@@ -165,8 +165,7 @@
                  ;; convert to long when possible
                  (cond
                    ((string= value "true")
-                    ;; FIXME using plain true should work, but segfaults
-                    (set value 'true))
+                    (set value true))
                    ((string= value "false")
                     (set value false))
                    (else

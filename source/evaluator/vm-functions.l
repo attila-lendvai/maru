@@ -515,9 +515,7 @@
 (define-form define-relation (op helper)
   `(define-vm-function (,op ()) _
      (unless -args-
-       ;; FIXME this should be just true, without the quote, but it's
-       ;; a form and maybe it's encoded in the slave env?
-       (return 'true))
+       (return true))
      (let ((current	(pop -args-))
            next)
        (while -args-
@@ -525,7 +523,7 @@
            (unless (,helper current next)
              (return false))
            (set current next)))
-       'true)))
+       true)))
 
 (define-relation < %lt)
 (define-relation <= %le)

@@ -71,7 +71,7 @@
       (or (= 42 (unbox <long> 85))			(fatal "unbox of <long> is broken")))
     (or (= <long> (type-of (box <long> 42)))		(fatal "type-of for <long> is broken"))
     (or (= 42 (unbox <long> (box <long> 42)))		(fatal "unbox of <long> is broken"))
-    (or (= 1 true)					(fatal "true is not 1"))
+    (or (= 'true true)					(fatal "true is not 'true"))
     (or (= 0 false)					(fatal "false is not 0"))
     (let ((lit-str "a literal string"))
       (or (= <string> (type-of lit-str))	(fatal "type-of a literal <string> is broken"))

@@ -1030,9 +1030,13 @@
 (define-function %compile/and-or (op expr -c-)
   (let ((lend	(UNIQUE-LABEL))
         (retval	(alloc-stack-temp -c-)))
-    (gen LOAD (LITERAL (case op
-                         (and (target-value true))
-                         (or  (target-value false))))
+    (gen LOAD (if (feature with-upper-realm)
+                  (case op
+                    (and (compile-object (target-value true) -c-))
+                    (or  (LITERAL (target-value false))))
+                (LITERAL (case op
+                           (and (target-value true))
+                           (or  (target-value false)))))
          0) ; just for the type dispatch
     (gen STORE retval)
     (while (set expr (rest expr))
@@ -1266,9 +1270,6 @@
       ((temp? value)		(gen LOAD value ()))
       ((global-variable? self)	(let ((value-type (type-of value)))
                                   (cond
-                                    ((= 'true self.name)
-                                     (let ((true-value (target-value true)))
-                                       (gen LOAD (LITERAL true-value) true-value)))
                                     ((subtype? value-type <type>)
                                      ;; generics don't support inheritance yet, so let's short-circuit all <type>'s here into a LITERAL
                                      (gen LOAD (LITERAL (eval-in-slave `(<type>-slave-id ,value))) 0))

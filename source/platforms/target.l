@@ -1,12 +1,14 @@
 ;;; -*- mode: lisp; coding: us-ascii -*-
 
-;; TODO maybe move true and false into the target env to materialize
-;; it in the target?
-
 ;; FALSE is the nil value; its cell is derived from the nil type's
 ;; declaration in TYPES.L, so false and the empty cell are one thing.
-(define false (form () (lambda _ (<immediate-type>-tag-value <nil>))))
-(define true  'true)
+(define true (form () (if (eval-in-slave '(feature with-upper-realm))
+                          (lambda _ ''true)
+                        (lambda _ 1))))
+
+(define false (form () (if (eval-in-slave '(feature with-upper-realm))
+                           (lambda _ (<immediate-type>-tag-value <nil>))
+                         (lambda _ 0))))
 
 (when-at-expand evolving?
   ;; so that OOP-AT usage fails loudly
@@ -16,8 +18,10 @@
 (safety 1
   (assert (not (= *globals* *slave-env*)))
   (assert (not (= *globals* (host-value *slave-env*))))
-  (assert (= false 0))      ; in the current setup
-  (assert (= true  'true))  ; in the current setup
+  (assert (= false 0))
+  (assert (if (feature with-upper-realm)
+              (= true 'true)
+            (= true 1)))
   (eval-in-slave '(assert (= () false)))
   (eval-in-slave '(assert (symbol? true)))
   (assert (= 42 (eval-in-slave '(+ 40 2))))

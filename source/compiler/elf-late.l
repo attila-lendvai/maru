@@ -391,8 +391,6 @@
        (emit LOAD value))
       ((global-variable? self)
        (cond
-         ((= 'true self.name)
-          (emit LOAD (LI64 (target-value true))))
          ((subtype? (type-of value) <type>)
           (emit LOAD (LI64 (eval-in-slave `(<type>-slave-id ,value)))))
           ((is <C-function> value) ; handles the situation when e.g. libc/strcmp is passed as a comparator fn for array-binary-search

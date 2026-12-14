@@ -1136,9 +1136,12 @@ ln -s '" host-dir "' '" eval0-dir "/build/maru.10'")
            (host-dir	(pop stage0))
            (host-eval	(pop stage0)))
 
-      (let ((binary (compile-maru backend platform host-dir host-eval *slave-dir*
-                                  input-file output-name false)))
-        ($ binary)))))
+      (let ((saved-with-upper-realm with-upper-realm))
+        (set with-upper-realm false)
+        (let ((binary (compile-maru backend platform host-dir host-eval *slave-dir*
+                                    input-file output-name false)))
+          (set with-upper-realm saved-with-upper-realm)
+          ($ binary))))))
 
 ;; The standalone ET_DYN emission of the elf backends: it has no link
 ;; phase, so this is the only automated target that exercises
