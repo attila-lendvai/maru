@@ -112,6 +112,12 @@ byte-identical to eval2) implicitly; no separate step needed.
   here. Pre-existing identifiers that say word (`words-to-bytes`,
   `bytes-to-words`, `define-boxed-word`) stay as they are.
 - 2-space indentation, closing parens on same line (stacked: `))`)
+- Update a place with `(set (accessor args...) value)`, not the literal
+  setter `(set-accessor args... value)`. The expander rewrites the former
+  into the latter; the explicit setter is the expansion, not the source
+  form. Keep the explicit setter when no accessor names the place, when the
+  setter has `&rest` (the converted value would be swallowed), or in
+  primitive bodies that call themselves.
 - Avoid magic numbers and strings: give recurring or meaningful values a
   descriptive named constant (or enum), so no bare literal carries intent.
   If a value comes from a spec (e.g. HTTP 200 OK), always use a constant,
