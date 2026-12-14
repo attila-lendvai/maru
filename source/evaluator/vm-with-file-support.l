@@ -16,7 +16,7 @@
      (set ,our-name stream)
      ;; the maru-user env was create earlier, let's set it there, too.
      ;; TODO clarify: why in maru-user?
-     (set (variable-value *maru* ,(concat-symbol 'symbol/ our-name))
+     (set (variable-value *maru* ',our-name)
           stream)))
 
 (define-function initialize-streams (in-handle out-handle err-handle)
@@ -111,7 +111,7 @@
                ;; the evaluator by hand. ideally this should be done
                ;; automatically.
                (set tmp (box <long> *verbosity*))
-               (set (variable-value *maru* symbol/*verbosity*) tmp))
+               (set (variable-value *maru* '*verbosity*) tmp))
 
               ((string= "-d" arg)
                (if-at-expand (feature debug-output)
@@ -125,7 +125,7 @@
                ;; the evaluator by hand. ideally this should be done
                ;; automatically.
                (set tmp (box <long> *optimised*))
-               (set (variable-value *maru* symbol/*optimised*) tmp))
+               (set (variable-value *maru* '*optimised*) tmp))
 
               ;; -p
               ((string= "-p" arg)
@@ -165,9 +165,10 @@
                  ;; convert to long when possible
                  (cond
                    ((string= value "true")
-                    (set value symbol/true))
+                    ;; FIXME using plain true should work, but segfaults
+                    (set value 'true))
                    ((string= value "false")
-                    (set value ()))
+                    (set value false))
                    (else
                     (let ((i (string->long* value 10)))
                       (unless (= +end+ i)

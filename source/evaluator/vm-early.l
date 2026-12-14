@@ -32,8 +32,10 @@
 ;;(define-form assert		prog ())
 (define-form assert		(test . args)	`(or ,test (error ,@(or args (list "kernel assertion failed")))))
 
+;; TODO maybe delete now that true is 'true? but the compiler must be
+;; smartened up to return 'true instead of 1 (EQ, and, or, not, if, etc)
 (define-form to-upper-boolean (form)
-  `(and ,form symbol/true))
+  `(and ,form 'true))
 
 ;;;
 ;;; override slot access with a specialized getter and setter
@@ -93,8 +95,6 @@
     print println read encode expand eval string->symbol %accessor-typecheck
     abort %string->C-string long->string/emit
 
-    symbol/*standard-input* symbol/*standard-output* symbol/*error-output* symbol/*debug-output*
-
     ;; and some of these are here to hide the host's primfns, otherwise those primfn's will be referenced by the
     ;; bodies of our impl functions below, leading to primfns reaching the compiler.
     environment-define defined? variable-value set-variable-value
@@ -113,14 +113,14 @@
 ;; this installs symbol macros that get/set the value from/to the
 ;; interpreter's global state, namely the maru module's global
 ;; variables.
-(define-symbol-form *standard-input*  '(variable-value *maru* symbol/*standard-input*))
-(define-symbol-form *standard-output* '(variable-value *maru* symbol/*standard-output*))
-(define-symbol-form *error-output*    '(variable-value *maru* symbol/*error-output*))
-(define-symbol-form *debug-output*    '(variable-value *maru* symbol/*debug-output*))
+(define-symbol-form *standard-input*  '(variable-value *maru* '*standard-input*))
+(define-symbol-form *standard-output* '(variable-value *maru* '*standard-output*))
+(define-symbol-form *error-output*    '(variable-value *maru* '*error-output*))
+(define-symbol-form *debug-output*    '(variable-value *maru* '*debug-output*))
 
 ;; TODO this is dog slow, we cannot use it as-is to replace *verbosity*
-;; (define-symbol-form *verbosity*       '(variable-value *maru* symbol/*verbosity*))
-;; (define-symbol-form *optimised*       '(variable-value *maru* symbol/*optimised*))
+;; (define-symbol-form *verbosity*       '(variable-value *maru* '*verbosity*))
+;; (define-symbol-form *optimised*       '(variable-value *maru* '*optimised*))
 
 ;; TODO this is fast, but this way *verbosity* in the vm and in the target is not in sync automatically.
 ;; ideally, these variables could be in a super-module, and the codebase would't even have a global-variable?

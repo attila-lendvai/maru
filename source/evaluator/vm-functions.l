@@ -97,7 +97,7 @@
       (set -args- (get/tail -args-)))))
 
 (define-vm-function (and () fixed) _
-  (let ((ans symbol/true))
+  (let ((ans true))
     (while (pair? -args-)
       (or (set ans (eval (get/head -args-) -ctx-))
           (return ()))
@@ -108,7 +108,7 @@
   thing)
 
 (define-vm-function (not ()) (thing)
-  (if thing () symbol/true))
+  (if thing () true))
 
 ;;;
 ;;; boxed words
@@ -515,7 +515,9 @@
 (define-form define-relation (op helper)
   `(define-vm-function (,op ()) _
      (unless -args-
-       (return symbol/true))
+       ;; FIXME this should be just true, without the quote, but it's
+       ;; a form and maybe it's encoded in the slave env?
+       (return 'true))
      (let ((current	(pop -args-))
            next)
        (while -args-
@@ -523,7 +525,7 @@
            (unless (,helper current next)
              (return false))
            (set current next)))
-       symbol/true)))
+       'true)))
 
 (define-relation < %lt)
 (define-relation <= %le)
@@ -556,10 +558,10 @@
   (platform/flush-streams))
 
 (define-vm-function (type-of ())	(thing) (box <long> (type-of thing)))
-(define-vm-function (string? ())	(thing) (and (string? thing) symbol/true))
-(define-vm-function (symbol? ())	(thing) (and (symbol? thing) symbol/true))
-(define-vm-function (pair?   ())	(thing) (and (pair?   thing) symbol/true))
-(define-vm-function (array?  ())	(thing)	(and (array?  thing) symbol/true))
+(define-vm-function (string? ())	(thing) (and (string? thing) true))
+(define-vm-function (symbol? ())	(thing) (and (symbol? thing) true))
+(define-vm-function (pair?   ())	(thing) (and (pair?   thing) true))
+(define-vm-function (array?  ())	(thing)	(and (array?  thing) true))
 
 (define-vm-function set-car ((pair <pair>) value)
   (set (<pair>-head pair) value))

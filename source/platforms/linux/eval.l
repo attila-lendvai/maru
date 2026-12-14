@@ -25,9 +25,9 @@
                (lambda ()
                  (environment-define *maru*
                                      (string->symbol "feature/platform/linux")
-                                     symbol/true)
+                                     'true)
                  (environment-define *maru*
                                      (string->symbol "feature/platform/posix")
-                                     symbol/true))))
+                                     'true))))
 
 (load "source/evaluator/vm-late.l")

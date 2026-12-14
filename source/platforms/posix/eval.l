@@ -7,9 +7,5 @@
   (main/common argc argv
                libc/stdin libc/stdout libc/stderr
                (lambda ()
-                 (environment-define *maru*
-                                     (string->symbol "feature/platform/libc")
-                                     symbol/true)
-                 (environment-define *maru*
-                                     (string->symbol "feature/platform/posix")
-                                     symbol/true))))
+                 (environment-define *maru* 'feature/platform/libc  true)
+                 (environment-define *maru* 'feature/platform/posix true))))

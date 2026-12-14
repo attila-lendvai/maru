@@ -12,8 +12,8 @@
   ;; TODO why did this ever work this early?! or it never worked?
   ;; (debug-print "populate-env-with-maru-primitives for env "env)
   (gc/let* ((tmp))
-    (set tmp (box <long> *verbosity*)) (environment-define env symbol/*verbosity* tmp)
-    (set tmp (box <long> *optimised*)) (environment-define env symbol/*optimised* tmp)
+    (set tmp (box <long> *verbosity*)) (environment-define env '*verbosity* tmp)
+    (set tmp (box <long> *optimised*)) (environment-define env '*optimised* tmp)
     ;; The lower realm's cell size, for code loaded into a running image
     ;; (e.g. the assembler). TARGET/CELL-SIZE/BITS is compile-time only.
     (set tmp (box <long> target/cell-size/bits))
@@ -25,25 +25,25 @@
 
   ;; make sure the symbol true evaluates to itself: by convention our
   ;; true value will be the symbol 'true.
-  (environment-define env symbol/true symbol/true)
+  (environment-define env 'true 'true)
 
   ;; optimization: cache some values into the lower realm for fast lookup
   (with-forms ((var-value ((name) `(<variable>-value (defined? ,name env)))))
-    (set fixed-primitive-function/quote		(var-value symbol/quote))
-    (set fixed-primitive-function/lambda	(var-value symbol/lambda))
-    (set fixed-primitive-function/let		(var-value symbol/let))
-    (set fixed-primitive-function/define	(var-value symbol/define))
-    (set fixed-primitive-function/set		(var-value symbol/set)))
+    (set fixed-primitive-function/quote		(var-value 'quote))
+    (set fixed-primitive-function/lambda	(var-value 'lambda))
+    (set fixed-primitive-function/let		(var-value 'let))
+    (set fixed-primitive-function/define	(var-value 'define))
+    (set fixed-primitive-function/set		(var-value 'set)))
 
   (let ((doit (lambda (env name)
                 (gc/let* ((tmp (array 0)))
                   (set (<variable>-value (or (defined? name env)
                                              (new-variable env name)))
                        tmp)))))
-    (doit env symbol/*expanders*)
-    (doit env symbol/*encoders*)
-    (doit env symbol/*evaluators*)
-    (doit env symbol/*applicators*))
+    (doit env '*expanders*)
+    (doit env '*encoders*)
+    (doit env '*evaluators*)
+    (doit env '*applicators*))
 
   (assert (and (is <fixed> fixed-primitive-function/quote) (is <fixed> fixed-primitive-function/lambda) (is <fixed> fixed-primitive-function/let) (is <fixed> fixed-primitive-function/define) (is <fixed> fixed-primitive-function/set)) "populate-env-with-maru-primitives: final assert"))
 
@@ -53,10 +53,10 @@
   (let ((env *globals*))
     ;; TODO find a smarter way than this.
     ;; TODO the -var suffix is needed to avoid hiding the meta-level's arrays
-    (set *expanders-var*	(defined? symbol/*expanders*	env))
-    (set *encoders-var*		(defined? symbol/*encoders*	env))
-    (set *evaluators-var*	(defined? symbol/*evaluators*	env))
-    (set *applicators-var*	(defined? symbol/*applicators*	env)))
+    (set *expanders-var*	(defined? '*expanders*		env))
+    (set *encoders-var*		(defined? '*encoders*		env))
+    (set *evaluators-var*	(defined? '*evaluators*		env))
+    (set *applicators-var*	(defined? '*applicators*	env)))
 
   (debug-print "capture-well-known-globals is done"))
 
@@ -97,9 +97,6 @@
   (assert (and var/*symbols* *symbols*))
 
   ;; string->symbol, aka intern is available from here
-
-  (initialize-symbol-cache)
-  (debug (platform/diag-print "initialized symbol cache\n"))
 
   (set var/*maru* (defined? '*maru* *globals*))
   (populate-env-with-maru-primitives *maru*)

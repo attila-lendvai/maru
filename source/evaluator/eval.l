@@ -20,21 +20,6 @@
 (when (feature backtrace)
   (require "source/ansiterm.l"))
 
-;; cache some symbols into the symbol/foo global variables. the genesis
-;; carries them as literal symbols, so they need no runtime interning.
-(define-form define-symbol-cache symbols
-  `(let ()
-     ,@(map (lambda (name)
-              `(define ,(concat-symbol 'symbol/ name)
-                 (quote ,(if (symbol? name) name (string->symbol name)))))
-            symbols)
-     (define-function initialize-symbol-cache () ())))
-
-(define-symbol-cache
-    true define set quote quasiquote unquote unquote-splicing expand encode apply "." ; dot has a syntactic meaning
-  lambda let *globals* *expanders* *encoders* *evaluators* *applicators*
-  *standard-input* *standard-output* *error-output* *debug-output* *verbosity* *optimised*)
-
 ;; TODO should we turn these into macros? or introduce compiler macros?
 (define-vm-function car (list)
   (when list
@@ -217,8 +202,8 @@
           (let* ((call-frame	(array-at *call-stack* i))
                  (index-label	(long->string i))
                  (callee-des	(<call-frame>-callee-designator call-frame))
-                 (expand-or-encode? (or (= callee-des symbol/expand)
-                                        (= callee-des symbol/encode))))
+                 (expand-or-encode? (or (= callee-des 'expand)
+                                        (= callee-des 'encode))))
             (times-do (- 3 (string-length index-label))
               (string-insert index-label 0 ?\ ))
             (print-all out term/FG-BLUE index-label term/RESET ": "
@@ -276,7 +261,7 @@
 
 (define-function apply (fun arguments ctx)
   (debug-print "apply, function "fun", arguments: "arguments)
-  (with-new-call-frame (symbol/apply fun arguments)
+  (with-new-call-frame ('apply fun arguments)
     (let ((type (type-of fun)))
       ;; TODO use typecase
       (cond
@@ -362,7 +347,7 @@
     (let (expander)
       ;; TODO use switch
       (cond
-        ((= head symbol/let)
+        ((= head 'let)
          ;; TODO use a collecting macro to simplify this
          (gc/let* ((new-bindings ()))
            (let ((bindings (cadr exp))
@@ -385,13 +370,13 @@
                                               (set new-bindings (cons new-entry ())))))))))
            (gc/let* ((tmp (expand-all (cddr exp) env one-step?))) ; the body
              (set tmp (cons new-bindings tmp))
-             (set tmp (cons symbol/let tmp))
+             (set tmp (cons 'let tmp))
              tmp)))
 
-        ((= head symbol/quote)
-         (cons symbol/quote (get/tail exp)))
+        ((= head 'quote)
+         (cons 'quote (get/tail exp)))
 
-        ((= head symbol/set)
+        ((= head 'set)
          (safety 1 (assert (and (cddr exp) (not (cdddr exp))) "illegal set form: " exp))
          (debug-print "expand/set on form "exp)
          ;; try to set-transform (set (place-accessor ...) value) forms while expanding. try "more abstract" set-foo forms first,
@@ -414,7 +399,7 @@
                    (let ((fn-name (maybe-fn-name-from-expr expanded-place)))
                      ;; we need to "look ahead" and only attempt recursive expansion when there's any work left to do.
                      ;; otherwise the following form would lead to infinite recursion: (set (without-set-version ...) ...)
-                     (set converted (list3 symbol/set expanded-place value))
+                     (set converted (list3 'set expanded-place value))
                      (if (and (not one-step?)
                               fn-name
                               (or (maybe-object-in-env env fn-name <form>)
@@ -422,19 +407,19 @@
                          (expand converted env one-step?)
                        converted))))))))
 
-        ((= head symbol/define)
+        ((= head 'define)
          (safety 1 (assert (not (cdddr exp)) "illegal define form: " exp))
          (let ((name	(second exp))
                (value	(third exp)))
            (gc/let* ((expanded-value (expand value env one-step?)))
-             (list3 symbol/define name expanded-value))))
+             (list3 'define name expanded-value))))
 
-        ((= head symbol/lambda)
+        ((= head 'lambda)
          (let ((params	(cadr exp))
                (body	(cddr exp)))
            (gc/let* ((tmp (expand-all body env one-step?)))
              (set tmp (cons params tmp))
-             (cons symbol/lambda tmp))))
+             (cons 'lambda tmp))))
 
         ((set expander (maybe-form-in-env/function env head))
          ;; head is a <form> found in *env* (which may hold lexically scoped forms, and i think delegates all the way up to the module's env)
@@ -467,7 +452,7 @@
 ;; TODO that <long> for the boolean is not ok
 (define-vm-function expand (exp (env <env> (<context>-env -ctx-)) (one-step? <long> false))
   (debug-print "expand, exp "exp", env "env)
-  (with-new-call-frame (symbol/expand () exp)
+  (with-new-call-frame ('expand () exp)
     (set (<call-frame>-env -call-frame-) env)
     ;; TODO use typecase
     (cond
@@ -591,12 +576,12 @@
              (env-level	(unbox <long> (<env>-level env))))
         (safety 1 (assert (<= var-level env-level)))
         (when (< var-level env-level)
-          (set (<env>-stable var-env) symbol/true))))
+          (set (<env>-stable var-env) true))))
     var))
 
 (define-vm-function encode (exp (env <env> (<context>-env -ctx-)))
   (debug-print "encode of exp "exp", in env "env)
-  (with-new-call-frame (symbol/encode () exp)
+  (with-new-call-frame ('encode () exp)
     (set (<call-frame>-env -call-frame-) env)
     (debug-print "encode is dispatching on type "(box <long> (type-of exp)))
     ;; TODO use typecase

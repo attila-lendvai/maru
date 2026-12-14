@@ -42,10 +42,8 @@
 (define genesis/pair-type		<pair>)
 (define genesis/array-type	<array>)
 
-;; The callers only test the result, so the target's symbol/true is not
-;; needed here: 1 and () are the two cells, in both realms.
 (define-function genesis/is-type-of (obj type)
-  (if (= type (genesis/type-of obj)) 1 ()))
+  (= type (genesis/type-of obj)))
 
 (define-function genesis/pair? (obj)
   (genesis/is-type-of obj genesis/pair-type))
@@ -325,6 +323,9 @@
 ;; put the GENESIS/*GLOBALS* label on it: that is how the runtime finds
 ;; it. No GC root of its own is needed, every static-space chunk is a
 ;; root.
+
+;; TODO maybe the target env should automagically turn into *globals*
+;; once all its definitions are lowered, and the binary launched?
 
 (define maru		(environment () 0 0))
 (define maru-user	(environment maru 0 0))
