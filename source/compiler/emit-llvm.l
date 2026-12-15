@@ -124,6 +124,9 @@
       `(define-print-method ,type-name (print-all -stream- ,@rest)))))
 
 (define-operand		GLOBAL		() (name)		"@"(llvm/escape-global-identifier self.name))
+(define-operand		GLOBAL-ADDR	() (name)		"@"(llvm/escape-global-identifier self.name))
+(define-operand		GLOBAL-EXPR	() (name)		"@"(llvm/escape-global-identifier self.name))
+(define-operand		GLOBAL-CLOSURE	() (name)		"@"(llvm/escape-global-identifier self.name))
 (define-operand		EXTERNAL    GLOBAL ()			"@"self.name)
 (define-operand		LOCAL		() (name)		"%"(llvm/escape-local-identifier self.name))
 (define-operand		LITERAL		() (value)		self.value)
@@ -131,6 +134,8 @@
 (define-operand		CSTRING		() (name value)		self.name)
 (define-operand		STACK-CELL	() (id)			"%"(llvm/escape-local-identifier (concat-string "t" (number->string self.id))))
 (define-operand		LABEL		() (name)		(llvm/escape-local-identifier self.name))
+(define-operand		C-FUNCTION	() (c-function)		"@"(<C-function>-name self.c-function))
+(define-operand		C-VARIABLE	() (c-variable)		"@"(<C-variable>-name self.c-variable))
 
 (define-form UNIQUE-LABEL ()
   `(LABEL (new-label-name -c-)))
@@ -480,19 +485,23 @@
   ((pair)			(apply print $1)))
 
 (define-instruction DEFINE	()
-  ((CSTRING string)		(let ((length (+ 1 (string-length $2))))
-				  (println $1" = private unnamed_addr constant [" length " x i8] c" (llvm/escape-string $2 true))))
-  ((GLOBAL long)		(print $1" = global %oop ")
-                                (if (= 0 $2)
-                                    (println "null")
-                                  (println "inttoptr (%word "$2" to %oop)"))))
+  ((CSTRING)			(let* ((str (<CSTRING>-value $1))
+                                       (length (+ 1 (string-length str))))
+                                  (println $1" = private unnamed_addr constant [" length " x i8] c" (llvm/escape-string str true))))
+  ((GLOBAL LITERAL)		(let ((value (<LITERAL>-value $2)))
+                                  (print $1" = global %oop ")
+                                  (if (= 0 value)
+                                      (println "null")
+                                    (println "inttoptr (%word "value" to %oop)")))))
 
 (define-instruction DECLARE	()
-  ((C-function)			(print "declare ") (emit-llvm-C-fn-type $1 true) (println))
-  ((C-variable)			(print "@"(<C-variable>-name $1)" = external ")
-                                (awhen (<C-variable>-attributes $1)
-                                  (print-list it " "))
-                                (println " global "(C-type->llvm-type (<C-variable>-type $1)))))
+  ((C-FUNCTION)			(let ((fn (<C-FUNCTION>-c-function $1)))
+                                  (print "declare ") (emit-llvm-C-fn-type fn true) (println)))
+  ((C-VARIABLE)			(let ((var (<C-VARIABLE>-c-variable $1)))
+                                  (print "@"(<C-variable>-name var)" = external ")
+                                  (awhen (<C-variable>-attributes var)
+                                    (print-list it " "))
+                                  (println " global "(C-type->llvm-type (<C-variable>-type var))))))
 
 (define-instruction ALLOCA	()
   ((STACK-CELL)			(println "	"$1" = alloca %oop")))
@@ -514,42 +523,39 @@
   ((LOCAL)			(println "	ret %oop "$1)))
 
 (define-instruction LOAD	(false 1 true)
-  ;; args: ptr type (for method dispatch)
-  ((LITERAL long)		(println "	"$reg1" = inttoptr %word "$1" to %oop"))
-  ((STACK-CELL _)		(println "	"$reg1" = load %oop, %oop* "$1))
-  ((GLOBAL _)			(println "	"$reg1" = load %oop, %oop* "$1))
-  ((GLOBAL string)		(if (feature with-upper-realm)
-                                    (emit/object-reference $reg1 $1)
-                                  (println "	"$reg1" = load %oop, %oop* "$1)))
-  ((GLOBAL expr)		(if (feature redefinable-functions-in-target)
-                                    (println "	"$reg1" = load %oop, %oop* "$1) ; this could be a call-next-method
-                                  (if (feature with-upper-realm)
-                                      (emit/object-reference $reg1 $1)
-                                    (println "	"$reg1" = getelementptr %oop, %oop* "$1", %word 0"))))
+  ((LITERAL)			(println "	"$reg1" = inttoptr %word "$1" to %oop"))
+  ((STACK-CELL)			(println "	"$reg1" = load %oop, %oop* "$1))
+  ((GLOBAL)			(println "	"$reg1" = load %oop, %oop* "$1))
+  ((GLOBAL-ADDR)		(println "	"$reg1" = bitcast ptr "$1" to %oop"))
+  ((GLOBAL-EXPR)		(println "	"$reg1" = getelementptr %oop, %oop* "$1", %word 0"))
+  ((GLOBAL-CLOSURE)		(println "	"$reg1" = load %oop, %oop* "$1)) ; this could be a call-next-method
   ;; literals: closures, strings
-  ((CSTRING _)			(println "	"$reg1" = bitcast ptr "$1" to %oop"))
-  ((CONSTANT _)			(if (feature with-upper-realm)
+  ((CSTRING)			(println "	"$reg1" = bitcast ptr "$1" to %oop"))
+  ((CONSTANT)			(if (feature with-upper-realm)
                                     (emit/object-reference $reg1 $1)
                                   ;; just an alias to set the output value
                                   (println "	"$reg1" = bitcast ptr "$1" to %oop")))
-  ((GLOBAL C-function)		(print "	"$reg1" = bitcast ")
-				(emit-llvm-C-fn-type $2 false)
-				(println "* @" (<C-function>-name $2) " to %oop"))
-  ((GLOBAL C-variable)		(let ((type (C-type->llvm-type (<C-variable>-type $2))))
-                                  (println "	"$reg1" = load "type", "type"* @"(<C-variable>-name $2)))))
+  ((C-FUNCTION)			(let ((fn (<C-FUNCTION>-c-function $1)))
+                                  (print "	"$reg1" = bitcast ")
+                                  (emit-llvm-C-fn-type fn false)
+                                  (println "* @" (<C-function>-name fn) " to %oop")))
+  ((C-VARIABLE)			(let* ((var (<C-VARIABLE>-c-variable $1))
+                                       (type (C-type->llvm-type (<C-variable>-type var))))
+                                  (println "	"$reg1" = load "type", "type"* @"(<C-variable>-name var)))))
 
 (define-instruction STORE	(true 0 false)
   ((_ _)			(println "	store %oop "$1", %oop* "$2))
-  ((LOCAL C-variable)		(let ((type (C-type->llvm-type (<C-variable>-type $2))))
-				  (println "	store "type" "$1", "type"* @"(<C-variable>-name $2)))))
+  ((LOCAL C-VARIABLE)		(let* ((var (<C-VARIABLE>-c-variable $2))
+                                       (type (C-type->llvm-type (<C-variable>-type var))))
+				  (println "	store "type" "$1", "type"* @"(<C-variable>-name var)))))
 
 (define-instruction ADDR	(false 2 true)
-  ((CSTRING string)		(let* ((str (<CSTRING>-value $1))
+  ((CSTRING)			(let* ((str (<CSTRING>-value $1))
                                        (length (+ 1 (string-length str))))
                                   (println "	"$reg2" = getelementptr [" length " x i8], [" length " x i8]* "$1", %word 0, %word 0")))
-  ((CONSTANT _)			(println "	"$reg2" = bitcast ptr "$1" to %oop"))
-  ((GLOBAL _)			(println "	"$reg2" = bitcast ptr "$1" to %oop"))
-  ((_ _)			(println "	"$reg1" = getelementptr %oop, %oop* "$1", %word 0")
+  ((CONSTANT)			(println "	"$reg2" = bitcast ptr "$1" to %oop"))
+  ((GLOBAL-ADDR)		(println "	"$reg2" = bitcast ptr "$1" to %oop"))
+  ((_)				(println "	"$reg1" = getelementptr %oop, %oop* "$1", %word 0")
 				(println "	"$reg2" = bitcast %oop* "$reg1" to %oop")))
 
 ;; llvm.sponentry is only supported on arm64
@@ -573,12 +579,13 @@
                                                 '%oop
                                                 (map (lambda _ '%oop) $2) ; param types
                                                 ()))
-  ((C-function _)		(emit-llvm-call $reg2
-                                                (EXTERNAL (<C-function>-name $1))
-                                                $2
-                                                (C-type->llvm-type (<C-function>-return-type $1))
-                                                (map C-type->llvm-type (<C-function>-parameter-types $1))
-                                                (<C-function>-vararg? $1)))
+  ((C-FUNCTION _)		(let ((fn (<C-FUNCTION>-c-function $1)))
+                                  (emit-llvm-call $reg2
+                                                  (EXTERNAL (<C-function>-name fn))
+                                                  $2
+                                                  (C-type->llvm-type (<C-function>-return-type fn))
+                                                  (map C-type->llvm-type (<C-function>-parameter-types fn))
+                                                  (<C-function>-vararg? fn))))
   ((LOCAL _)			(let ((param-types (map (lambda _ '%oop) $2)))
                                   (print "	"$reg1" = bitcast %oop "$1" to ")
                                   (emit-llvm-fn-type '%oop param-types ())
@@ -760,12 +767,36 @@
 ;; TODO? maybe rename to COMPILE-LITERAL
 (define-selector compile-object)
 
+(define-function compile-load-operand (operand value)
+  (if (= <GLOBAL> (type-of operand))
+      (let ((name (<GLOBAL>-name operand)))
+        (cond
+          ((is <C-function> value)
+           (C-FUNCTION value))
+          ((is <C-variable> value)
+           (C-VARIABLE value))
+          ((is <string> value)
+           (if (feature with-upper-realm)
+               (GLOBAL-ADDR name)
+             operand))
+          ((is <expr> value)
+           (cond
+             ((feature redefinable-functions-in-target)
+              (GLOBAL-CLOSURE name))
+             ((feature with-upper-realm)
+              (GLOBAL-ADDR name))
+             (else
+              (GLOBAL-EXPR name))))
+          (else
+           operand)))
+    operand))
+
 (define-selector compile (self -c-)
-  (gen LOAD (compile-object self -c-) self))
+  (gen LOAD (compile-load-operand (compile-object self -c-) self)))
 
 (define-function emit-object/C-string (self -c-)
   (let ((const (CSTRING (GLOBAL (unique-name "cstr")) self)))
-    (emit DEFINE const self)
+    (emit DEFINE const)
     const))
 
 ;; The nil type's name depends on where the host env was bootstrapped
@@ -899,7 +930,7 @@
           (void
            (when (<= 2 *compiler-verbosity*)
              (gen COMMENT (list "	void FFI value")))
-           (gen LOAD (LITERAL 0) 0))
+           (gen LOAD (LITERAL 0)))
           (else
            (let ((bitsize	(llvm-type-bitsize llvm-type))
                  (word-size	(target-value target/cell-size/bits)))
@@ -993,7 +1024,7 @@
             (gen INLINE (list "	"cast-reg" = ptrtoint %oop "arg" to "param-type"\n"))
             (push new-arg-regs cast-reg))))
       ;; gen the call itself
-      (gen CALL self (list-reverse! new-arg-regs)))
+      (gen CALL (C-FUNCTION self) (list-reverse! new-arg-regs)))
     ;; convert return value
     (gen-C-type->llvm-type self.return-type -c-)
     (unless (<C-function>-vararg? self)
@@ -1036,13 +1067,12 @@
                     (or  (LITERAL (target-value false))))
                 (LITERAL (case op
                            (and (target-value true))
-                           (or  (target-value false)))))
-         0) ; just for the type dispatch
+                           (or  (target-value false))))))
     (gen STORE retval)
     (while (set expr (rest expr))
       (let ((value-reg (comp (first expr))))
         (gen STORE retval)
-        (gen LOAD (LITERAL (target-value false)) 0)
+        (gen LOAD (LITERAL (target-value false)))
         (gen EQ value-reg))
       (let ((lcont (UNIQUE-LABEL)))
         (case op
@@ -1051,7 +1081,7 @@
         (gen DEFLABEL lcont)))
     (gen BR lend)
     (gen DEFLABEL lend)
-    (gen LOAD retval ())
+    (gen LOAD retval)
     (free-temp retval)))
 
 (define-function compile/and (expr -c-)
@@ -1080,13 +1110,13 @@
       (if else-prg
           (list-do stmt else-prg
             (comp stmt))
-        (gen LOAD (LITERAL (target-value false)) 0))
+        (gen LOAD (LITERAL (target-value false))))
       (gen STORE retval))
     (gen BR lend)
 
     ;; end
     (gen DEFLABEL lend)
-    (gen LOAD retval ())
+    (gen LOAD retval)
     (free-temp retval)))
 
 (define-function compile/while (expr -c-)
@@ -1121,7 +1151,7 @@
        (cond
          ((is <C-variable> value)
           (gen BITCAST '%oop (C-type->llvm-type (<C-variable>-type value)))
-          (gen STORE value))
+          (gen STORE (C-VARIABLE value)))
          (else
           (gen STORE (GLOBAL (<variable>-name var))))))
       (else
@@ -1131,7 +1161,7 @@
   (let* ((expr	(eval form))
          (label	(car (compile-expr expr () -c-))))
     ;; NOTE the car is a CONSTANT here
-    (gen LOAD label expr)))
+    (gen LOAD (compile-load-operand label expr))))
 
 (define-function compile/return (form -c-)
   (assert (<= (list-length form) 2))
@@ -1141,14 +1171,14 @@
 
 (define-function compile/quote (expr -c-)
   (let ((obj (second expr)))
-    (gen LOAD (compile-object obj -c-) obj)))
+    (gen LOAD (compile-load-operand (compile-object obj -c-) obj))))
 
 (define-function compile/address-of-location (expr -c-)
   (let ((quoted (second expr)))
     (when (or (not (pair? quoted))
               (not (= (first quoted) (target-value quote))))
       (error "address-of-location: expected a quoted name: "expr))
-    (gen ADDR (GLOBAL (second quoted)) ())))
+    (gen ADDR (GLOBAL-ADDR (second quoted)))))
 
 (define-function compile/address-of (expr -c-)
   (let ((var (second expr)))
@@ -1156,9 +1186,9 @@
     (let ((val (<variable>-value var)))
       (cond
         ((global-variable? var)
-         (gen ADDR (GLOBAL (<variable>-name var)) val))
+         (gen ADDR (GLOBAL-ADDR (<variable>-name var))))
         ((temp? val)
-         (gen ADDR val ()))
+         (gen ADDR val))
         (else
          (error "compile/address-of don't know how to handle "var", holding value "val))))))
 
@@ -1168,7 +1198,7 @@
   (safety 1 (assert (= (list-length expr) 2)))
   (let* ((str (second expr))
          (const (emit-object/C-string str -c-)))
-    (gen ADDR const str)))
+    (gen ADDR const)))
 
 (define *special-forms* (list
   (cons (target-value let)		compile/let)
@@ -1257,27 +1287,27 @@
 
 (define-method compile (if-at-expand evolving? <undefined> <nil>) (-c-)
   (let ((false-value (target-value false)))
-    (gen LOAD (LITERAL false-value) false-value)))
+    (gen LOAD (LITERAL false-value))))
 
 (define-method compile <long> (-c-)
-  (gen LOAD (LITERAL self) self))
+  (gen LOAD (LITERAL self)))
 
 (define-method compile <variable> (-c-)
   (accessible-variable-or-die self -c-)
   (let ((value self.value))
     (cond
       ((local? value)		(set (<compiler>-current-value -c-) value))
-      ((temp? value)		(gen LOAD value ()))
+      ((temp? value)		(gen LOAD value))
       ((global-variable? self)	(let ((value-type (type-of value)))
                                   (cond
                                     ((subtype? value-type <type>)
                                      ;; generics don't support inheritance yet, so let's short-circuit all <type>'s here into a LITERAL
-                                     (gen LOAD (LITERAL (eval-in-slave `(<type>-slave-id ,value))) 0))
+                                     (gen LOAD (LITERAL (eval-in-slave `(<type>-slave-id ,value)))))
                                     ((is <C-variable> value)
-                                     (gen LOAD (EXTERNAL (<C-variable>-name value)) value)
+                                     (gen LOAD (C-VARIABLE value))
                                      (gen-C-type->llvm-type (<C-variable>-type value) -c-))
                                     (else
-                                     (gen LOAD (GLOBAL self.name) value)))))
+                                     (gen LOAD (compile-load-operand (GLOBAL self.name) value))))))
       (else
        (error "compile of <variable> failed for " self ", holding the value " value)))))
 
@@ -1308,10 +1338,10 @@
 (define-method compile-definition (if-at-expand evolving? <undefined> <nil>) (name -c-)
   (compile-definition 0 name -c-)
   ())
-(define-method compile-definition <C-function>		(name -c-)	(emit DECLARE self) ())
-(define-method compile-definition <C-variable>		(name -c-)	(emit DECLARE self) ())
+(define-method compile-definition <C-function>		(name -c-)	(emit DECLARE (C-FUNCTION self)) ())
+(define-method compile-definition <C-variable>		(name -c-)	(emit DECLARE (C-VARIABLE self)) ())
 (define-method compile-definition <long> (name -c-)
-  (emit DEFINE (GLOBAL name) self)
+  (emit DEFINE (GLOBAL name) (LITERAL self))
   ())
 
 (define-method compile-definition <expr> (name -c-)
