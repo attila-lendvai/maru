@@ -283,6 +283,11 @@
 (define-instruction ANDSr (rd rs1 rs2)
   (%emit-logical-reg 3 LSL rs2 rs1 rd))
 
+;;; TST Xn, Xm: alias for ANDS XZR, Xn, Xm
+
+(define-instruction TST (rn rm)
+  (ANDSr (if (= 1 (sf-bit rn)) XZR WZR) rn rm))
+
 ;;;
 ;;; ORN (inclusive OR NOT) -- shifted register
 ;;;   Same as ORR but with N=1 (bit 21)

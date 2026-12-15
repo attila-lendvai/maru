@@ -72,11 +72,11 @@
   ((label)			(B $1)))
 
 (define-instruction GOTOF	(true 0 false)
-  ((REGISTER label)		(ANDSr XZR (<REGISTER>-name $1) (<REGISTER>-name $1))
+  ((REGISTER label)		(TST (<REGISTER>-name $1) (<REGISTER>-name $1))
                                 (BEQ $2)))
 
 (define-instruction GOTOT	(true 0 false)
-  ((REGISTER label)		(ANDSr XZR (<REGISTER>-name $1) (<REGISTER>-name $1))
+  ((REGISTER label)		(TST (<REGISTER>-name $1) (<REGISTER>-name $1))
                                 (BNE $2)))
 
 (define-instruction CALL	(false 0 true)
@@ -182,7 +182,7 @@
   ((REGISTER)			(MVN (<REGISTER>-name $1) (<REGISTER>-name $1))))
 
 (define-instruction LOGIC-NOT	(true 0 true)
-  ((REGISTER)			(CMPi (<REGISTER>-name $1) 0)
+  ((REGISTER)			(TST (<REGISTER>-name $1) (<REGISTER>-name $1))
                                  (CSET (<REGISTER>-name $1) 0)))  ; EQ cond = 0
 
 (define-instruction NEGATE	(true 0 true)
@@ -474,7 +474,7 @@
      ((R64 LI64)
       (let ((lit (<LITERAL>-value $2)))
         (if (= 0 lit)
-            (CMPi (<REGISTER>-name $1) 0)
+            (TST (<REGISTER>-name $1) (<REGISTER>-name $1))
           ;; CMPi's imm12 is unsigned (0-4095), negative or large
           ;; values must go through a register
           (if (<= 0 lit 4095)
