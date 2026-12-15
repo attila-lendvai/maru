@@ -309,6 +309,23 @@ _start:
   )
 
 ;; ============================================================================
+;; CMOV
+;; ============================================================================
+
+(define-asm-test cmov
+  "
+  cmovz %rax, %rbx
+  cmovnz %rcx, %rdx
+  cmovz %eax, %ebx
+  cmovnz %ecx, %edx
+"
+  (CMOVZQrr RAX RBX)
+  (CMOVNZQrr RCX RDX)
+  (CMOVZLrr EAX EBX)
+  (CMOVNZLrr ECX EDX)
+  )
+
+;; ============================================================================
 ;; Special: SYSCALL, LEA, NOP, PUSH/POP, BSWAP, XCHG, flags, conversions
 ;; ============================================================================
 

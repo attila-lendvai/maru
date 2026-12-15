@@ -546,6 +546,22 @@
                         (rindex rd))))
 
 ;;;
+;;; Conditional select: CSEL Xd, Xn, Xm, cond
+;;;   sf 0 0 11010100 Rm cond 0 0 Rn Rd
+;;;
+
+(define-instruction CSEL (rd rn rm cond)
+  (safety 1
+    (assert-valid-reg rd rn rm)
+    (assert (<= 0 cond 0xf) "CSEL cond out of range: " cond))
+  (emit-u32 (bitwise-or (arithmetic-shift (sf-check rd rn rm) 31)
+                        0x1A800000
+                        (arithmetic-shift (rindex rm) 16)
+                        (arithmetic-shift cond 12)
+                        (arithmetic-shift (rindex rn) 5)
+                        (rindex rd))))
+
+;;;
 ;;; Sign extend word: SXTW Xd, Xn
 ;;;   SBFM: sf=1, opc=00, N=1, immr=0, imms=0
 ;;;

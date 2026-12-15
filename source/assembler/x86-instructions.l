@@ -1008,6 +1008,7 @@
 (define-function CMOVCCQirr (CC S D)	(_REX 1 S 0 D) (CMOVCCLirr CC (to-r32 S) (to-r32 D)))
 (define-function CMOVEQrr (S D)		(CMOVCCQirr 4 S D))
 (define-function CMOVZQrr (S D)		(CMOVCCQirr 4 S D))
+(define-function CMOVNZQrr (S D)	(CMOVCCQirr 5 S D))
 
 (with-forms
     ((x (names
@@ -1047,6 +1048,9 @@
    CMOVNLELrr
    CMOVGLrr		; 15
    ))
+
+(define-function CMOVZLrr (S D)		(CMOVCCLirr 4 S D))
+(define-function CMOVNZLrr (S D)	(CMOVCCLirr 5 S D))
 
 ;; rel8 distance
 (define-function %JCCrel8 (CC D)

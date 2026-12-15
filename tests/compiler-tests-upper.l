@@ -141,6 +141,26 @@
     (if (= global-symbol 'foo) 1 0)
   1)
 
+(define-test compile/boolean/canonical/1
+    (= 1 1)
+  true)
+
+(define-test compile/boolean/canonical/2
+    (< 1 2)
+  true)
+
+(define-test compile/boolean/canonical/3
+    (not (= 1 2))
+  true)
+
+(define-test compile/boolean/canonical/4
+    (and (= 1 1) (= 2 2))
+  true)
+
+(define-test compile/boolean/canonical/5
+    (or false (= 1 1))
+  true)
+
 ;; The heap image holds pointers that the assembler bakes (ET_EXEC) or
 ;; the loader relocates (c-obj, standalone). Walk its chunk chain up to
 ;; the free chunk the image ends with: every link must stay inside the

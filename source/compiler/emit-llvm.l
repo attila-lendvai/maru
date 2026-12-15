@@ -34,6 +34,9 @@
 ;; defined in emit-late.l; forward-declared so compile-env can set it
 (define *lower-function-projections*)
 
+;; prepared once per compilation; see emit/to-upper-boolean
+(define *llvm/true-operand*)
+
 ;;;
 ;;; Utils
 ;;;
@@ -480,6 +483,12 @@
 (define-function emit/object-reference/in-constants (reference)
   (print reference))
 
+(define-function emit/to-upper-boolean (cond-reg result-reg -c-)
+  (when (feature with-upper-realm)
+    (unless *llvm/true-operand*
+      (error "emit/to-upper-boolean: no true operand prepared"))
+    (println "	"result-reg" = select i1 "cond-reg", %oop "*llvm/true-operand*", %oop null")))
+
 (define-instruction INLINE	()
   ((string)			(print $1))
   ((pair)			(apply print $1)))
@@ -611,15 +620,20 @@
 (define-instruction LOGIC-NOT	(true 4 true)
   ((LOCAL)			(println "	"$reg1" = ptrtoint %oop "$1" to %word")
 				(println "	"$reg2" = icmp eq %word "$reg1", 0")
-				(println "	"$reg3" = zext i1 "$reg2" to %word")
-				(println "	"$reg4" = inttoptr %word "$reg3" to %oop")))
+				(if (feature with-upper-realm)
+				    (emit/to-upper-boolean $reg2 $reg4 -c-)
+				  (let ()
+				    (println "	"$reg3" = zext i1 "$reg2" to %word")
+				    (println "	"$reg4" = inttoptr %word "$reg3" to %oop")))))
 
 (define-form define-cmp-instruction (instr-name llvm-comparator)
   `(define-instruction ,instr-name (true 4 true)
     ((LOCAL LOCAL)		(println "	"$reg1" = ptrtoint %oop "$1" to %word")
 				(println "	"$reg2" = ptrtoint %oop "$2" to %word")
 				(println "	"$reg3" = icmp " ,llvm-comparator " %word "$reg1", "$reg2)
-				(println "	"$reg4" = inttoptr i1 "$reg3" to %oop"))))
+				(if (feature with-upper-realm)
+				    (emit/to-upper-boolean $reg3 $reg4 -c-)
+				  (println "	"$reg4" = inttoptr i1 "$reg3" to %oop")))))
 
 (define-cmp-instruction LT "slt")
 (define-cmp-instruction LE "sle")
@@ -1459,6 +1473,10 @@
            )))
   (comment-features)
   (emit-prelude -c-)
+
+  (set *llvm/true-operand* ())
+  (when (feature with-upper-realm)
+    (set *llvm/true-operand* (compile-object (target-value true) -c-)))
 
   ;; The lower bound of the read-only image: any code address is below
   ;; every data section. Never called.

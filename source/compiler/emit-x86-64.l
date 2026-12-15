@@ -38,6 +38,15 @@
 ;;; INSTRUCTIONS
 ;;;
 
+(define-function emit/to-upper-boolean (reg -c-)
+  (when (feature with-upper-realm)
+    (let ((true-operand (compile-object (target-value true) -c-)))
+      (unless (is <GLOBAL-ADDR> true-operand)
+        (error "emit/to-upper-boolean: unsupported true operand: " true-operand))
+      (TESTQrr reg reg)
+      (LEAQmr (<GLOBAL-ADDR>-address true-operand) 0 0 1 RBX)
+      (CMOVNZQrr RBX reg))))
+
 (define-instruction GOTO	()
   ((label)			(JMP $1)))
 
@@ -170,7 +179,8 @@
 (define-instruction LOGIC-NOT	(true 0 true)
   ((REGISTER)			(TESTQrr (<REGISTER>-name $1) (<REGISTER>-name $1))
                                 (SETEr AL)
-                                (MOVZBQrr AL (<REGISTER>-name $1))))
+                                (MOVZBQrr AL (<REGISTER>-name $1))
+                                (emit/to-upper-boolean (<REGISTER>-name $1) -c-)))
 
 (define-instruction NEGATE	(true 0 true)
   ((REGISTER)			(NEGQr (<REGISTER>-name $1))))
@@ -382,14 +392,16 @@
       ;; TODO order?!
       (CMPQmr (<STACK-CELL>-offset $2) RBP 0 1 (<REGISTER>-name $1))
       (,x86-name AL)
-      (MOVZBQrr AL (<REGISTER>-name $1)))
+      (MOVZBQrr AL (<REGISTER>-name $1))
+      (emit/to-upper-boolean (<REGISTER>-name $1) -c-))
      ((R64 LI64)
       (let ((lit (<LITERAL>-value $2)))
         (if (= 0 lit)
             (TESTQrr (<REGISTER>-name $1) (<REGISTER>-name $1))
           (CMPQir lit (<REGISTER>-name $1))))
       (,x86-name AL)
-      (MOVZBQrr AL (<REGISTER>-name $1)))))
+      (MOVZBQrr AL (<REGISTER>-name $1))
+      (emit/to-upper-boolean (<REGISTER>-name $1) -c-))))
 
 (define-instruction/comparator LT SETLr)
 (define-instruction/comparator LE SETLEr)

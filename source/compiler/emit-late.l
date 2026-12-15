@@ -1,5 +1,20 @@
 ;;; -*- mode: lisp; coding: us-ascii -*-
 
+(when-at-expand
+  (assert (= 0 (target-value false))
+          "emit/to-upper-boolean assumes target false is 0"))
+
+(when-at-expand
+  (if (feature with-upper-realm)
+      (assert (not (= 1 (target-value true)))
+              "emit/to-upper-boolean assumes upper true is not raw 1")
+    (assert (= 1 (target-value true))
+            "emit/to-upper-boolean assumes raw true is 1")))
+
+(when-at-expand
+  (assert (not (= (target-value true) (target-value false)))
+          "emit/to-upper-boolean assumes true and false differ"))
+
 ;;;
 ;;; lower env projection
 ;;;

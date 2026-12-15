@@ -68,6 +68,15 @@
 ;;; INSTRUCTIONS
 ;;;
 
+(define-function emit/to-upper-boolean (reg -c-)
+  (when (feature with-upper-realm)
+    (let ((true-operand (compile-object (target-value true) -c-)))
+      (unless (is <GLOBAL-ADDR> true-operand)
+        (error "emit/to-upper-boolean: unsupported true operand: " true-operand))
+      (emit-global-address X16 (<GLOBAL-ADDR>-address true-operand))
+      (TST reg reg)
+      (CSEL reg X16 XZR 1))))   ; NE
+
 (define-instruction GOTO	()
   ((label)			(B $1)))
 
@@ -183,7 +192,8 @@
 
 (define-instruction LOGIC-NOT	(true 0 true)
   ((REGISTER)			(TST (<REGISTER>-name $1) (<REGISTER>-name $1))
-                                 (CSET (<REGISTER>-name $1) 0)))  ; EQ cond = 0
+                                 (CSET (<REGISTER>-name $1) 0)  ; EQ cond = 0
+                                 (emit/to-upper-boolean (<REGISTER>-name $1) -c-)))
 
 (define-instruction NEGATE	(true 0 true)
   ((REGISTER)			(NEG (<REGISTER>-name $1) (<REGISTER>-name $1))))
@@ -470,7 +480,8 @@
      ((R64 STACK-CELL)
       (LDUR X16 FP (<STACK-CELL>-offset $2))
       (CMPr (<REGISTER>-name $1) X16)
-      (CSET (<REGISTER>-name $1) ,cond))
+      (CSET (<REGISTER>-name $1) ,cond)
+      (emit/to-upper-boolean (<REGISTER>-name $1) -c-))
      ((R64 LI64)
       (let ((lit (<LITERAL>-value $2)))
         (if (= 0 lit)
@@ -482,7 +493,8 @@
             (begin
               (MOVi X16 lit)
               (CMPr (<REGISTER>-name $1) X16))))
-        (CSET (<REGISTER>-name $1) ,cond)))))
+        (CSET (<REGISTER>-name $1) ,cond)
+        (emit/to-upper-boolean (<REGISTER>-name $1) -c-)))))
 
 (define-instruction/comparator LT 11)
 (define-instruction/comparator LE 13)
