@@ -173,8 +173,10 @@
            (chunk	first)
            (count	0)
            (ok		true))
-      (while (and ok (if empty? false (< count 100000))
-                  (if (= chunk static-end) false true))
+      (while (and ok
+                  (not empty?)
+                  (< count 100000)
+                  (not (= chunk static-end)))
         (let ((next	(cell-at chunk 0))
               (type	(cell-at chunk 3)))
           (if (and (< chunk static-end)
@@ -193,24 +195,23 @@
                 (incr count)
                 (set chunk next))
             (set ok false))))
-      (if empty?
-          true
-        (and ok
-             (< 0 count)
-             (= chunk static-end)
-             ;; the first chunk is the root vector: <data>, used and
-             ;; opaque, one word per root (the builder starts with 32)
-             (= +genesis/data-type-id+ (cell-at first 3))
-             (= 3 (cell-at first 2))
-             (= (* 32 target/cell-size/bytes) (cell-at first 1))
-             ;; the trailing free chunk closes the ring and its payload
-             ;; reaches heap-image-end
-             (= first (cell-at static-end 0))
-             (= 0 (cell-at static-end 2))
-             (< 0 (cell-at static-end 1))
-             (= (address-of-location 'heap-image-end)
-                (+ static-end
-                   (+ +genesis/header-bytes+ (cell-at static-end 1)))))))
+      (or empty?
+          (and ok
+               (< 0 count)
+               (= chunk static-end)
+               ;; the first chunk is the root vector: <data>, used and
+               ;; opaque, one word per root (the builder starts with 32)
+               (= +genesis/data-type-id+ (cell-at first 3))
+               (= 3 (cell-at first 2))
+               (= (* 32 target/cell-size/bytes) (cell-at first 1))
+               ;; the trailing free chunk closes the ring and its payload
+               ;; reaches heap-image-end
+               (= first (cell-at static-end 0))
+               (= 0 (cell-at static-end 2))
+               (< 0 (cell-at static-end 1))
+               (= (address-of-location 'heap-image-end)
+                  (+ static-end
+                     (+ +genesis/header-bytes+ (cell-at static-end 1)))))))
   true)
 
 (define-function main (argc argv)
@@ -218,7 +219,10 @@
   ;; without eval.l, so %string->C-string is not linked in.
   (platform/diag-print "Printing test command line args:\n")
   (for (i 0 argc)
-    (platform/diag-print "  arg "i"\n"))
+    (platform/diag-print "  arg "i": "
+                         ;; TODO there's no simple way to print a C-string
+                         ;; (string (cell-at argv i))
+                         "\n"))
 
   (when uninitialized-global
     (failure "uninitialized-global is "uninitialized-global))

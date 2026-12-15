@@ -31,6 +31,14 @@
   (when debug
     (print-all *debug-output* term/FG-BLUE args"\n" term/RESET)))
 
+;; FIXME poor man's dynamic variables
+(define-form with-var-value (var value . body)
+  `(let ((__prev__ ,var))
+     (set ,var ,value)
+     (let ((__result__ ,@body))
+       (set ,var __prev__)
+       __result__)))
+
 (define-function maybe-set-variable (env arg)
   ;; detect and evaluate foo=bar CLAs
   (let ((var (string))
@@ -421,7 +429,7 @@
 (define profiler	false)
 
 ;; Compile the target with the Maru VM (GC, environments, *globals* and
-;; the genesis). The no-VM mode is still being built out.
+;; the genesis).
 (define with-upper-realm	true)
 
 (define clang		"clang $LDFLAGS")
@@ -1080,15 +1088,12 @@ ln -s '" host-dir "' '" eval0-dir "/build/maru.10'")
 
 (define-function test-jit ()
   (debug-log "test-jit is starting")
-  (let ((prev-platform default-platform))
 
-    (set default-platform linux)
-    (%test-jit)
+  (with-var-value default-platform linux
+    (%test-jit))
 
-    (set default-platform posix)
-    (%test-jit)
-
-    (set default-platform prev-platform)))
+  (with-var-value default-platform posix
+    (%test-jit)))
 
 (define-function test-elf ()
   (debug-log "test-elf is starting")
@@ -1136,12 +1141,10 @@ ln -s '" host-dir "' '" eval0-dir "/build/maru.10'")
            (host-dir	(pop stage0))
            (host-eval	(pop stage0)))
 
-      (let ((saved-with-upper-realm with-upper-realm))
-        (set with-upper-realm false)
+      (with-var-value with-upper-realm false
         (let ((binary (compile-maru backend platform host-dir host-eval *slave-dir*
                                     input-file output-name false)))
-          (set with-upper-realm saved-with-upper-realm)
-          ($ binary))))))
+          ($ binary " some test args"))))))
 
 ;; The standalone ET_DYN emission of the elf backends: it has no link
 ;; phase, so this is the only automated target that exercises
@@ -1161,12 +1164,10 @@ ln -s '" host-dir "' '" eval0-dir "/build/maru.10'")
       ;; the artifact's .vars records the emission type, so the cache
       ;; stays correct; a failed run kills this process, which resets
       ;; the variable anyway
-      (let ((prev-emission-type elf-emission-type))
-        (set elf-emission-type "standalone")
+      (with-var-value elf-emission-type "standalone"
         (let ((binary (compile-maru backend platform host-dir host-eval *slave-dir*
                                     input-file output-name false)))
-          (set elf-emission-type prev-emission-type)
-          ($ binary))))))
+          ($ binary " some test args"))))))
 
 (define-function test ()
   ;; The genesis path is covered by the bootstrap fixed point; the
