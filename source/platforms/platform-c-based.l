@@ -64,12 +64,8 @@
   (cond
     ((is <string> obj)
      `(C-string ,obj))
-    ;; FIXME WTF is going on here? can't use (feature
-    ;; with-upper-realm) directly, because it evaluates to
-    ;; false. but how? only the slave env should have that variable
-    ;; defined, and it's true while compiling eval.l
-    ((eval '(feature with-upper-realm))
-      `(%string->C-string ,obj))
+    ((feature with-upper-realm)
+     `(%string->C-string ,obj))
     (else obj)))
 
 ;; NOTE libc.l may choose to replace this with libc/strlen
