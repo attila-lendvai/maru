@@ -2,10 +2,15 @@
 
 ## What it is
 
-The genesis is the next stage's heap, built on the host while the
-compiler runs. It holds the objects that must exist before the emitted
-program starts: the global environments, the symbol table, function
-objects, and the literal objects the compiler emits.
+The genesis is the initial heap of the next stage, built on the host
+while the compiler is compiling the next evolutionary stage, and gets
+emitted as an ELF segment. It holds the objects (`oop`s, i.e. full
+objects) that must exist before the emitted program starts; e.g:
+
+ - literals in the source code (e.g. strings, quoted symbols)
+ - type objects, including stream types for stdout & co.
+ - environments with bindings (i.e. `*globals*`)
+ - etc
 
 ## Realms
 
@@ -14,22 +19,29 @@ is the bridge between the host and target implementations: target-realm
 code runs on the host to construct target state, and the genesis block is
 the concrete state handed over to the target.
 
-Three realms meet at the genesis:
+Multiple realms meet at the genesis:
 
-- *host*: the compiler process. It owns the assembler or LLVM output,
-  the labels, and the target environment.
-- *genesis env*: a target-realm environment interpreted on the host. It
-  runs the target's `gc.l`, `types.l`, `constructors.l`, `arrays.l` and
-  `env-lower.l` against the genesis block.
-- *genesis block*: a host `memory-block` addressed by byte offsets. It
-  stores raw target words.
+- *host*: the process animating the compiler compiling the next
+  evolutionary stage.
 
-Host views of genesis data:
+- *genesis env*: an environment with a shim where the object-layout
+  related parts of the target code is loaded and animated by the
+  host. It runs the target's `gc.l`, `types.l`, `constructors.l`,
+  `arrays.l`, `env-lower.l`, etc.
 
-- `<genesis-oop>`: a handle carrying the payload byte offset and the
-  target type object.
-- `<target-cell>`: a raw target word read from the genesis block,
-  carried in a host object.
+- *genesis block*: a host `<memory-block>` addressed by byte
+  offsets. This is where the above can instantiate objects into.
+
+Host view/wrappers of genesis data:
+
+- `<genesis-oop>`: a handle carrying the byte offset of the payload
+  and the target type object.
+
+- `<target-cell>`: a raw target machine word read from the genesis
+  block, carried in a host object. (This cannot be a host `<long>`
+  because 1) we support 32 -> 64 cross compile, and 2) it needs the
+  full width even when not cross compiling.
+
 - host `<long>`: a plain byte offset, index or count.
 
 Offsets are byte offsets. The cell index of an offset is:
@@ -52,20 +64,16 @@ Offsets are byte offsets. The cell index of an offset is:
 
 The public surface is listed at the top of `genesis-setup.l`.
 
-### Bridge
-
-- `(eval-in-genesis form)`: evaluate `form` in the genesis env.
-- `(genesis-value form)`: evaluate a target constant and return it to
-  the host.
-
 ### Construction
 
 - `(genesis/string str) -> <genesis-oop>`: allocate a target string
   object in the genesis. A full header, a boxed size and an opaque data
-  body, with one reserved NUL byte.
+  body, with one reserved NUL byte (to accommodate C interop).
+
 - `(genesis/symbol str) -> <genesis-oop>`: intern and allocate a target
   symbol. Interning happens before emission, so the shipped symbol table
   holds the literal.
+
 - `(genesis/function name-offset) -> offset`: defined in `genesis.l`,
   called through `eval-in-genesis`. Builds a `<lower/function>` with a
   placeholder code pointer; the emitter writes the entry label.
@@ -136,7 +144,7 @@ so the runtime can find the initial global environment.
 
 ## Literal emission
 
-The base compiler and the genesis overrides split literal emission.
+The flag `(feature with-upper-realm)` switches what the compiler emits. When off it can emit raw code that runs without any assumption about a heap or an upper realm in general; i.e. something on the semantic level of C.
 
 | value | base compiler | genesis overrides |
 |---|---|---|
@@ -154,11 +162,3 @@ on.
 `genesis/reference` is the single backend hook: strings, symbols and
 function objects all use it, so the literal path has one operand
 construction per backend.
-
-## Phase 2
-
-The flag names the whole upper realm, not only the literal overrides.
-With it off the target gets no GC, no `*globals*`, no environments and
-no genesis: only machine code and data-segment literals. The raw
-(no-VM) compiler test is `tests/compiler-tests.l`; the genesis
-compiler tests stay disabled, and the bootstrap covers that path.
