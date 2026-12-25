@@ -8,9 +8,8 @@
 
 (define-function string-trim-end (str)
   (let ((end (string-length str)))
-    (while (begin
-             (decr end)
-             (member? (string-at str end) '(?\n ?\r ?  ?\t))))
+    (while (and (<= 0 (decr end))
+                (member? (string-at str end) '(?\n ?\r ?  ?\t))))
     (set (string-length str) (+ end 1)))
   str)
 
