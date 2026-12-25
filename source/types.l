@@ -526,7 +526,8 @@
 ;; captures its defining env and context.
 (define-record		<expr>			() (parameters body env ctx
                                                      (when-at-expand (feature track-expr-names)	name)
-                                                     (when-at-expand (feature profiler)		profiler-counter)))
+                                                     (when-at-expand (feature profiler)		profiler-counter)
+                                                     (when-at-expand (feature debug-info)	source)))
 (define-record		<form>			() (function symbol))	; these are expander lambda's
 (define-record		<variable>		() (name value env index))
 ;; TODO rename to <environment>

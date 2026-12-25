@@ -34,11 +34,12 @@
 ;;; <libc-stream>
 ;;;
 
-(define-record <libc-stream> <stream> (handle))
+(define-record <libc-stream> <stream> (handle line))
 
 (define-vm-function file-stream ((handle <cell>))
   (make/opaque <libc-stream>
-    (handle	handle)))
+    (handle	handle)
+    (line	1)))
 
 (define-method $at-end? <libc-stream> ()
   (libc/feof self.handle))
@@ -54,7 +55,13 @@
   (let ((result (libc/fgetc self.handle)))
     (if (= result libc/EOF)
         +end+
-      result)))
+      (begin
+        (when (= ?\n result)
+          (incr self.line))
+        result))))
+
+(define-method $line <libc-stream> ()
+  self.line)
 
 (define-method $put <libc-stream> (char)
   (let ((result (libc/fputc char self.handle)))

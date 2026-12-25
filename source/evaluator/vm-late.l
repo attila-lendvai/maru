@@ -111,6 +111,9 @@
       (string-append-all str "bar")
       (or (string= str "foobar") (fatal "string-append-all is broken"))))
 
+  (gc/push-root (address-of *current-file*))
+  (gc/push-root (address-of *current-stream*))
+
   (when-at-expand (feature backtrace)
     (debug (platform/diag-print "initializing *call-stack*\n"))
     (gc/push-root (address-of *call-stack*))

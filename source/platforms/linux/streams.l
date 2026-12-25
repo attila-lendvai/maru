@@ -113,7 +113,8 @@
 
 (define-record <fd-stream> <stream>
   (fd
-   peeked-value))
+   peeked-value
+   line))
 
 (define-vm-function file-stream ((fd <cell>))
   ;; when the entire object is an opaque, then we can freely store
@@ -122,7 +123,8 @@
   ;; accessors.
   (make/opaque <fd-stream>
     (fd			fd)
-    (peeked-value	-1)))
+    (peeked-value	-1)
+    (line		1)))
 
 (define-function %ensure-peeked (stream)
   (or (<= 0 (<fd-stream>-peeked-value stream))
@@ -149,8 +151,13 @@
   (if (<= 0 self.peeked-value)
       (let ((res self.peeked-value))
         (set self.peeked-value -1)
+        (when (= ?\n res)
+          (incr self.line))
         res)
     +end+))
+
+(define-method $line <fd-stream> ()
+  self.line)
 
 (define-method $put <fd-stream> (u/char)
   ;; TODO endianness? think this through...

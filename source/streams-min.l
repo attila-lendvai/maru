@@ -9,3 +9,4 @@
 (define-selector $next		(stream) (error "missing method for $next"))
 (define-selector $put		(stream) (error "missing method for $put"))
 (define-selector $put-all	(stream) (error "missing method for $put-all"))
+(define-selector $line		(stream) (error "missing method for $line"))
