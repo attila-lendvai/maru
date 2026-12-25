@@ -401,7 +401,18 @@
     ((is <i32> b) (%i32-mul (%to-i32 a) b))
     (else (box <long> (* (unbox <long> a) (unbox <long> b))))))
 
+(define-function %eq (a b)
+  (cond
+    ((is <i64> a) (%i64-= a (%to-i64 b)))
+    ((is <i64> b) (%i64-= (%to-i64 a) b))
+    ((is <i32> a) (%i32-= a (%to-i32 b)))
+    ((is <i32> b) (%i32-= (%to-i32 a) b))
+    ((and (is <long> a) (is <long> b)) (= (unbox <long> a) (unbox <long> b)))
+    (else ())))
+
 (define-function %div (a b)
+  (when (%eq b (box <long> 0))
+    (error "division by zero"))
   (cond
     ((is <i64> a) (%i64-div a (%to-i64 b)))
     ((is <i64> b) (%i64-div (%to-i64 a) b))
@@ -416,15 +427,6 @@
     ((is <i32> a) (%i32-< a (%to-i32 b)))
     ((is <i32> b) (%i32-< (%to-i32 a) b))
     (else (< (unbox <long> a) (unbox <long> b)))))
-
-(define-function %eq (a b)
-  (cond
-    ((is <i64> a) (%i64-= a (%to-i64 b)))
-    ((is <i64> b) (%i64-= (%to-i64 a) b))
-    ((is <i32> a) (%i32-= a (%to-i32 b)))
-    ((is <i32> b) (%i32-= (%to-i32 a) b))
-    ((and (is <long> a) (is <long> b)) (= (unbox <long> a) (unbox <long> b)))
-    (else ())))
 
 (define-function %le (a b) (or (%lt a b) (%eq a b)))
 (define-function %gt (a b) (%lt b a))
@@ -568,7 +570,8 @@
     ((with-bounds-checking
          (body
           `(begin
-            (safety 2 (let ((header (gc/header-of base)))
+            (safety 2 (assert (oop? base) "[set-]oop-at: not a heap object: " base)
+                      (let ((header (gc/header-of base)))
                         (assert (and (gc/valid-header-canary? header)
                                      (<= 0 cellindex)
                                      (<= (words-to-bytes (+ 1 cellindex)) (<header>-size header)))
