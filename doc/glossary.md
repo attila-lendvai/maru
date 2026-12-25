@@ -26,6 +26,50 @@
    `memory-block->lower/function`. Types that have no upper counterpart
    keep their plain name (`<cell>`, `<header>`).
 
+ - *implementation*: a relation between an abstract *hyper-computation*
+   and a concrete *hypo-computation* through a *bridge*. The evaluator
+   and the compiler backends are implementations of Maru. See
+   [implementations.md](implementations.md) for the obligations and
+   properties.
+
+ - *ante-computation*/*post-computation*: the evaluation stages axis.
+   An ante-computation constructs the program or state from which a
+   post-computation proceeds: compile is ante, run is post.
+
+ - *hyper-computation*/*hypo-computation*: the implementation layers
+   axis. The hyper-computation is implemented; the hypo-computation
+   implements it. Maru's *upper*/*lower* realms and `lower/` prefix use
+   this axis.
+
+ - *back-computation*/*front-computation*: the control planes axis. A
+   back-computation controls a front-computation and provides or
+   intercepts its effects, with its own state and authority. On the linux
+   platform the Linux kernel is the back-computation for a Maru program;
+   the metacircular platform is meant to run a Maru VM as the
+   back-computation.
+
+ - *bridge*: the common ground through which an implementation relates
+   its hyper- and hypo-computations. In Maru, the genesis env and the
+   emitted image.
+
+ - *observation*: an abstract state recovered from a concrete state. In
+   Maru, the fixed point, tests, profiler backtraces and REPL are
+   observations; the fixed point observes concrete artifacts, not the
+   language semantics.
+
+ - *safe point*: a state that can be crossed between implementation
+   layers in either direction without advancing either computation.
+   Maru's image boundary is currently its only safe point.
+
+ - *slack* (implementation): a bounded, externally effect-free concrete
+   transition from a state to a neighboring state where layers can cross
+   for observation or realization.
+
+ - *straight*/*skew implementation*: a straight implementation aligns
+   safe points and uses no slack; a skew implementation allows slack in
+   both directions and composes layers without synchronized safe points.
+   Maru's bootstrap is a skew implementation.
+
  - *target*: The target realm of the "level-shift" operation. It has
    two important components:
     1. one that provides the execution semantics, and

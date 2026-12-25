@@ -9,6 +9,11 @@ objects, and the literal objects the compiler emits.
 
 ## Realms
 
+In the terms of [implementations.md](implementations.md), the genesis env
+is the bridge between the host and target implementations: target-realm
+code runs on the host to construct target state, and the genesis block is
+the concrete state handed over to the target.
+
 Three realms meet at the genesis:
 
 - *host*: the compiler process. It owns the assembler or LLVM output,

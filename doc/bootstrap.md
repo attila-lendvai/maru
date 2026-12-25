@@ -59,6 +59,19 @@ Once it's working fine, the old branch becomes irrelevant/stale, except for:
 > Our notion is an endless iterative process of evolving the language.
 > Suggestions for a better nomenclature are welcome!
 
+## Implementations
+
+In the terms of [implementations.md](implementations.md), the bootstrap
+is a tower of implementations: the host VM implements the previous
+stage, the slave is the source being realized, and the target code is
+the next implementation. The genesis env is the bridge; the emitted
+image (code plus genesis heap) is the handoff state.
+
+The build is a skew implementation: host and target share no
+synchronized safe points, only the image boundary. The fixed point
+(`eval1` == `eval2`) is a determinism observation on the concrete
+image; the tests are the semantic contract.
+
 ## The bootstrap process
 
 A Maru implementation consists of two separate, but not completely

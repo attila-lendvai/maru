@@ -3,6 +3,9 @@
 Maru's architecture is described in Ian Piumarta's paper:
 [Open, extensible composition models](https://www.piumarta.com/freeco11/freeco11-piumarta-oecm.pdf).
 
+The implementation layers and the rules that relate them are described in
+[implementations.md](implementations.md).
+
 > it is a sketch of how Maru's generalised eval works,
 > which is entirely accurate in intent and approach,
 > if a little different in some implementation details (Ian Piumarta)

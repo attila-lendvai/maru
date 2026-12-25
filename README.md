@@ -342,10 +342,11 @@ new features. Some that are worth mentioning:
     to the repo as a branch, and use it as a bootstrap stage. It seems to
     be an earlier, or different iteration of the same idea.
 
-  - Understand and incorporate François René Rideau's model of
-    [First Class Implementations: Climbing up the Semantic Tower](https://www.youtube.com/watch?v=fH51qhI3hq0),
-    (see this [couple of page summary](https://github.com/fare/climbing), or
-    see his [page on reflection](http://fare.tunes.org/reflection.html))
+  - Apply François René Rideau's model of implementations and reflection
+    ([Three Axes of Runtime Reflection](https://arxiv.org/abs/2612.24412),
+    [Towers of Implementations](https://github.com/fare/towers)) to the
+    evaluator/compiler boundary; [implementations.md](doc/implementations.md)
+    records the principles and where Maru stands.
     
   - Maybe rename *long* throughout the project. If that happens, *cell*
     is the term for the raw machine cell (see the terminology rule in
