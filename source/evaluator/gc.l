@@ -289,7 +289,7 @@
 
 (define-function gc/allocate (type requested-size opaque?)
   (gc/debug (platform/diag-print "gc/allocate type "type" "requested-size"\n"))
-  (safety 2 (assert type "gc/allocate: type is 0"))
+  (safety 2 (assert (not (zero? type)) "gc/allocate: type is 0"))
   (set requested-size (oop/align requested-size)) ; only allow cell-sized allocation
   ;; the count can pass the threshold while collection is disabled, so
   ;; compare with <= instead of waiting for it to be hit exactly again
