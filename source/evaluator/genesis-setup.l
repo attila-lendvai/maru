@@ -50,7 +50,7 @@
 ;; The free space emitted after the genesis content, so the runtime has
 ;; a chunk to allocate the root vector and the startup objects from
 ;; before the heap grows via brk.
-(define +genesis-slack+ (* 4 1024))
+(define +genesis-reserve+ (* 4 1024))
 
 ;; The genesis starts at the block's heap base; gc/initialize stamps
 ;; a free chunk over the region. Heap growth (platform/acquire-memory)
@@ -589,6 +589,6 @@
 ;; to the slack. The emitter copies it with the rest of the chain, so the
 ;; runtime adopts it instead of stamping one.
 (define-function genesis/clip-tail! ()
-  (let ((size (- +genesis-slack+ (genesis-value size-of-<header>))))
+  (let ((size (- +genesis-reserve+ (genesis-value size-of-<header>))))
     (assert (< 0 size) "genesis: the slack does not hold a free chunk header")
     (genesis/write-long (+ (genesis/limit) target/cell-size/bytes) size)))

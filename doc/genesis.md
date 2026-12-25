@@ -120,7 +120,7 @@ The emitter walks the chain and:
 - for a non-opaque payload, rebases heap pointers and resolves code
   pointers; every other cell is emitted raw;
 - for an opaque payload, emits the bytes verbatim;
-- clips the trailing free chunk to `+genesis-slack+`.
+- clips the trailing free chunk to `+genesis-reserve+`.
 
 A heap pointer becomes
 `heap-image-start + (offset - genesis/heap-start)`. A code pointer names

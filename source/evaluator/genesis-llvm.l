@@ -143,7 +143,7 @@
    `(genesis-late-hook (quote ,(lower-values-for-registry))))
   (let* ((start		genesis/heap-start)
          (limit		(genesis/limit))
-         (end			(+ limit +genesis-slack+))
+         (end			(+ limit +genesis-reserve+))
          (cell		target/cell-size/bytes)
          (cells		(/ (- end start) cell))
          (header-size		(genesis-value size-of-<header>))
