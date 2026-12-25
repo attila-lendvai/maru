@@ -123,7 +123,7 @@
        (if (< *safety* 2)
            `(arithmetic-shift ,obj ,(- (<immediate-type>-tag-width <long>)))
          `(let ((__obj__ ,obj))
-            (assert (is ,type-name __obj__))
+            (assert (is ,type-name __obj__) "expected " ,(symbol->string type-name) ", got: " __obj__)
             (arithmetic-shift __obj__ ,(- (<immediate-type>-tag-width <long>))))))
 
       (else
