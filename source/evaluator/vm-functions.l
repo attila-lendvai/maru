@@ -530,19 +530,16 @@
 (define-relation >= %ge)
 (define-relation > %gt)
 
-;; FIXME restore arity check
-(define-vm-function (= ()) _
-  (let* ((lhs  (get/head -args-))
-         (rhs  (get/head (get/tail -args-))))
-    (to-upper-boolean
-     (cond
-       ((is <i64> lhs) (and (%numeric? rhs) (%i64-= lhs (%to-i64 rhs))))
-       ((is <i64> rhs) (and (%numeric? lhs) (%i64-= (%to-i64 lhs) rhs)))
-       ((is <i32> lhs) (and (%numeric? rhs) (%i32-= lhs (%to-i32 rhs))))
-       ((is <i32> rhs) (and (%numeric? lhs) (%i32-= (%to-i32 lhs) rhs)))
-       ((is <long> lhs) (and (long? rhs) (= (unbox <long> lhs) (unbox <long> rhs))))
-       ((is <string> lhs) (and (string? rhs) (= 0 (string-compare lhs rhs))))
-       (else (= lhs rhs))))))
+(define-vm-function (= ()) (lhs rhs)
+  (to-upper-boolean
+   (cond
+     ((is <i64> lhs) (and (%numeric? rhs) (%i64-= lhs (%to-i64 rhs))))
+     ((is <i64> rhs) (and (%numeric? lhs) (%i64-= (%to-i64 lhs) rhs)))
+     ((is <i32> lhs) (and (%numeric? rhs) (%i32-= lhs (%to-i32 rhs))))
+     ((is <i32> rhs) (and (%numeric? lhs) (%i32-= (%to-i32 lhs) rhs)))
+     ((is <long> lhs) (and (long? rhs) (= (unbox <long> lhs) (unbox <long> rhs))))
+     ((is <string> lhs) (and (string? rhs) (= 0 (string-compare lhs rhs))))
+     (else (= lhs rhs)))))
 
 (define-vm-function (exit ()) ((exit-code <long> 0))
   (when-at-expand (feature profiler)
