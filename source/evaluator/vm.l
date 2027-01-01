@@ -22,7 +22,8 @@
     ((< 2 *error-level*)
      (platform/diag-print "NESTED ERROR 2, giving up...\n")
      (platform/halt 19)))
-  (platform/diag-print "\nERROR: "))
+  (platform/diag-print "\nERROR: ")
+  (print-source-location))
 
 (define-function error-epilogue ()
   (platform/diag-print "\n")

@@ -53,10 +53,22 @@
     (primitive/print-all *error-output* "\n")
     (abort)))
 
+(if (not (defined? 'current-source-location)) ; evolving?
+    (eval '(define current-source-location (lambda () ()))))
+
 (set error
   (lambda args
-    (set error error/nested/1) ; in case a nested error happens while reporting
-    (apply primitive/print-all (cons *error-output* (cons "\nerror: " args)))
+    (let ((loc (current-source-location)))
+      (set error error/nested/1) ; in case a nested error happens while reporting
+      (if (pair? loc)
+          (apply primitive/print-all
+                 (cons *error-output*
+                       (cons "\nerror: "
+                             (cons (car loc)
+                                   (cons ":"
+                                         (cons (cdr loc)
+                                               (cons ": " args)))))))
+        (apply primitive/print-all (cons *error-output* (cons "\nerror: " args)))))
     (primitive/print-all *error-output* "\n")
     (abort)))
 

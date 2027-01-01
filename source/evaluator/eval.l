@@ -211,7 +211,13 @@
 
             (unless expand-or-encode?
               (print-all out "\tcallee:\t" term/FG-GREEN
-                         (<call-frame>-callee call-frame) term/RESET "\n"))
+                         (<call-frame>-callee call-frame) term/RESET)
+              (when-at-expand (feature debug-info)
+                (let ((callee (<call-frame>-callee call-frame)))
+                  (when (is <expr> callee)
+                    (awhen (<expr>-source callee)
+                      (print-all out " (" (get/head it) ":" (get/tail it) ")")))))
+              (print-all out "\n"))
 
             (when (<= *error-level* 1)
               (let ((args (<call-frame>-arguments call-frame)))

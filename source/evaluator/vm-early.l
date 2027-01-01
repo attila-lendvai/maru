@@ -91,7 +91,7 @@
     +end+ ; a unique value that cannot ever be read from any source file; it will be initialized at startup to an uninterned symbol.
 
     ;; and finally, these are the names of our own functions. we need to resolve some circular references this way.
-    print-backtrace capture-well-known-globals
+    print-backtrace print-source-location %capture-expr-source capture-well-known-globals
     print println read encode expand eval string->symbol %accessor-typecheck
     abort %string->C-string long->string/emit
 
@@ -109,6 +109,11 @@
 (define *call-stack-index*	0)
 (when-at-expand (feature backtrace)
   (define *call-stack*		0))
+
+(define *current-file*		0)
+(define *current-stream*	0)
+(define *current-line*		0)
+(define *reading?*		0)
 
 ;; this installs symbol macros that get/set the value from/to the
 ;; interpreter's global state, namely the maru module's global

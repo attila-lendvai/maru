@@ -35,9 +35,12 @@
 ;; expands to a C-string compiler special form; i.e. it works without
 ;; any advanced facility, e.g. while we are early in the init.
 
+(define-function print-source-location () ())
+
 (define-function fatal-prologue ()
   (platform/flush-streams)
-  (platform/diag-print "\nFATAL: "))
+  (platform/diag-print "\nFATAL: ")
+  (print-source-location))
 
 ;; TODO consider somehow replacing the lame early FATAL with a proper
 ;; ERROR later in the init

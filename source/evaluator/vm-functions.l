@@ -36,7 +36,10 @@
 
 (define-vm-function (lambda () fixed) ((env <env>) parameters . body)
   (assert (or (not parameters) (is <variable> parameters) (pair? parameters)) "lambda vm-function: parameters is of wrong type: " parameters)
-  (expr parameters body env -ctx-))
+  (let ((fn (expr parameters body env -ctx-)))
+    (when-at-expand (feature debug-info)
+      (set (<expr>-source fn) (%capture-expr-source)))
+    fn))
 
 (define-vm-function (let () fixed) (env bindings . body)
   (let ((locals (<context>-bindings -ctx-)))
